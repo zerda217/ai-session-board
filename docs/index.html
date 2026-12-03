@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Session Board</title>
+<meta name="description" content="여러 환경에서 실행한 AI 세션의 작업 흐름과 사용량">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23257de0'/><path d='M8 22V10m8 12V14m8 8v-6' stroke='white' stroke-width='3' stroke-linecap='round'/></svg>">
+<style>
+:root{
+  --bg:#f6f7f9;--surface:#ffffff;--surface-2:#f1f3f5;--border:#e3e6ea;
+  --text:#191919;--text-2:#666666;--text-3:#8a8f96;
+  --accent:#257de0;--accent-soft:#e6f0fc;--bar:#257de0;--grid:#eceef1;
+  --good:#0a8a1f;--good-soft:#e5f5e8;--warn:#a86b00;--warn-soft:#fdf3dc;--muted-soft:#eef0f2;
+  --radius:12px;--shadow:0 1px 2px rgba(16,24,40,.04),0 1px 3px rgba(16,24,40,.06);
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#111214;--surface:#191919;--surface-2:#222326;--border:#2c2e32;
+  --text:#efefef;--text-2:#9c9c9c;--text-3:#7a7f86;
+  --accent:#338ced;--accent-soft:#16263a;--bar:#338ced;--grid:#2a2c30;
+  --good:#3fc457;--good-soft:#14301a;--warn:#f0b43c;--warn-soft:#33290f;--muted-soft:#26282b;
+  --shadow:none;
+}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);
+  font:15px/1.5 -apple-system,BlinkMacSystemFont,"Pretendard","Apple SD Gothic Neo","Noto Sans KR","Segoe UI",Roboto,sans-serif;
+  -webkit-font-smoothing:antialiased}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+.wrap{max-width:1080px;margin:0 auto;padding:28px 20px 60px}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+h1{font-size:24px;margin:0 0 4px;letter-spacing:-.02em}
+.sub{color:var(--text-2);margin:0;font-size:14px}
+.meta{color:var(--text-3);font-size:12.5px;text-align:right}
+.meta a{font-weight:600}
+.banner{background:var(--warn-soft);color:var(--warn);border-radius:10px;padding:10px 14px;font-size:13.5px;margin-bottom:18px;display:none}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow)}
+.kpi{padding:16px 18px}
+.kpi .label{font-size:12.5px;color:var(--text-2);display:flex;align-items:center;gap:6px}
+.kpi .value{font-size:28px;font-weight:700;letter-spacing:-.02em;margin-top:4px;font-variant-numeric:tabular-nums}
+.kpi .hint{font-size:12px;color:var(--text-3);margin-top:2px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--good);display:inline-block}
+.dot.live{box-shadow:0 0 0 0 rgba(10,138,31,.5);animation:pulse 2s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(10,138,31,.45)}70%{box-shadow:0 0 0 7px rgba(10,138,31,0)}100%{box-shadow:0 0 0 0 rgba(10,138,31,0)}}
+.grid2{display:grid;grid-template-columns:1.15fr 1fr;gap:12px;margin-bottom:16px}
+.panel{padding:16px 18px}
+.panel h2{font-size:15px;margin:0;letter-spacing:-.01em}
+.panel .ph{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px}
+.panel .ph small{color:var(--text-3);font-size:12px}
+.linkbtn{background:none;border:0;color:var(--accent);font:inherit;font-size:12.5px;cursor:pointer;padding:2px 4px}
+#chart{position:relative}
+#chart svg{display:block;width:100%;height:auto;overflow:visible}
+.tip{position:absolute;pointer-events:none;background:var(--text);color:var(--surface);font-size:12px;padding:7px 9px;border-radius:8px;white-space:nowrap;transform:translate(-50%,-100%);opacity:0;transition:opacity .1s;z-index:5}
+.tip b{font-variant-numeric:tabular-nums}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{font-weight:600;color:var(--text-2);font-size:12px;text-align:left;padding:6px 8px;border-bottom:1px solid var(--border)}
+td{padding:8px;border-bottom:1px solid var(--grid);font-variant-numeric:tabular-nums}
+tr:last-child td{border-bottom:0}
+td.num,th.num{text-align:right}
+.pname{font-weight:600;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.minibar{height:4px;border-radius:2px;background:var(--bar);margin-top:4px;opacity:.85}
+.private-name{color:var(--text-2);font-weight:500}
+.filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.filters h2{font-size:15px;margin:0 auto 0 0}
+select,.seg button{font:inherit;font-size:13px;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:6px 10px}
+.seg{display:inline-flex;border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;cursor:pointer;background:var(--surface)}
+.seg button+button{border-left:1px solid var(--border)}
+.seg button.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.sessions{display:flex;flex-direction:column;gap:10px}
+.sess{padding:14px 16px}
+.sess .top{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
+.sess .title{font-weight:600;font-size:15px;line-height:1.4;word-break:break-word}
+.sess .title.priv{color:var(--text-2)}
+.sess .info{color:var(--text-2);font-size:12.5px;margin-top:4px;display:flex;flex-wrap:wrap;gap:4px 12px}
+.sess .info span{white-space:nowrap}
+.tok{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.tok small{display:block;font-weight:400;color:var(--text-3);font-size:11.5px}
+.badge{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;border-radius:999px;padding:2px 8px;white-space:nowrap}
+.b-active{background:var(--good-soft);color:var(--good)}
+.b-ended{background:var(--muted-soft);color:var(--text-2)}
+.b-stale{background:var(--warn-soft);color:var(--warn)}
+.b-private{background:var(--muted-soft);color:var(--text-2)}
+.chip{font-size:11.5px;background:var(--surface-2);color:var(--text-2);border-radius:6px;padding:2px 7px;font-family:var(--mono)}
+details{margin-top:10px}
+summary{cursor:pointer;color:var(--accent);font-size:12.5px;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"▸ ";}details[open] summary::before{content:"▾ "}
+.flow{list-style:none;margin:10px 0 0;padding:0 0 0 14px;border-left:2px solid var(--border)}
+.flow li{position:relative;padding:3px 0 7px 10px;font-size:13.5px}
+.flow li::before{content:"";position:absolute;left:-19px;top:9px;width:8px;height:8px;border-radius:50%;background:var(--surface);border:2px solid var(--accent)}
+.flow time{color:var(--text-3);font-size:11.5px;margin-right:6px;font-variant-numeric:tabular-nums}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px}
+.breakdown{display:grid;grid-template-columns:repeat(4,auto);gap:2px 14px;font-size:12px;color:var(--text-2);margin-top:10px;justify-content:start}
+.breakdown b{color:var(--text);font-variant-numeric:tabular-nums;font-weight:600}
+.empty{color:var(--text-3);text-align:center;padding:30px 10px;font-size:14px}
+footer{margin-top:28px;color:var(--text-3);font-size:12px;text-align:center}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media (max-width:820px){.kpis{grid-template-columns:repeat(2,1fr)}.grid2{grid-template-columns:1fr}.kpi .value{font-size:24px}.meta{text-align:left}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1 id="title">AI Session Board</h1>
+      <p class="sub" id="desc"></p>
+    </div>
+    <div class="meta"><div id="owner"></div><div id="updated">불러오는 중…</div></div>
+  </header>
+
+  <div class="banner" id="banner"></div>
+
+  <section class="kpis" aria-label="요약">
+    <div class="card kpi"><div class="label"><span class="dot live" aria-hidden="true"></span>진행 중 세션</div><div class="value" id="k-active">–</div><div class="hint" id="k-active-h"></div></div>
+    <div class="card kpi"><div class="label">오늘 사용 토큰</div><div class="value" id="k-today">–</div><div class="hint" id="k-today-h"></div></div>
+    <div class="card kpi"><div class="label">최근 7일 토큰</div><div class="value" id="k-week">–</div><div class="hint" id="k-week-h"></div></div>
+    <div class="card kpi"><div class="label">최근 7일 작업 시간</div><div class="value" id="k-time">–</div><div class="hint" id="k-time-h"></div></div>
+  </section>
+
+  <section class="grid2">
+    <div class="card panel">
+      <div class="ph"><h2>일별 토큰 사용량 (최근 7일)</h2><button class="linkbtn" id="tableToggle" aria-expanded="false">표로 보기</button></div>
+      <div id="chart"><div class="tip" id="tip"></div></div>
+      <div id="chartTable" hidden></div>
+    </div>
+    <div class="card panel">
+      <div class="ph"><h2>프로젝트별 사용량</h2><small>오늘 · 7일</small></div>
+      <div id="projects"></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="filters">
+      <h2>세션</h2>
+      <div class="seg" role="group" aria-label="기간">
+        <button data-range="1">오늘</button><button data-range="7" class="on">7일</button><button data-range="30">30일</button>
+      </div>
+      <select id="fHost" aria-label="호스트"><option value="">모든 환경</option></select>
+      <select id="fStatus" aria-label="상태">
+        <option value="">모든 상태</option><option value="active">진행 중</option><option value="ended">종료</option><option value="stale">응답 없음</option><option value="private">비공개</option>
+      </select>
+    </div>
+    <div class="sessions" id="sessions"></div>
+  </section>
+
+  <footer>
+    <span id="foot"></span> · 세션 시작·종료 시점에만 기록되며, 비공개 세션은 내용 없이 사용량만 집계됩니다.
+  </footer>
+</div>
+
+<script>
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const fmt = (n) => { n = n || 0; if (n >= 1e9) return (n/1e9).toFixed(1)+"B"; if (n >= 1e6) return (n/1e6).toFixed(1)+"M"; if (n >= 1e3) return (n/1e3).toFixed(1)+"K"; return String(n); };
+  const fmtFull = (n) => (n || 0).toLocaleString("ko-KR");
+  const dur = (s) => { if (s == null) return "–"; const h = Math.floor(s/3600), m = Math.round((s%3600)/60); return h ? `${h}시간 ${m}분` : `${m}분`; };
+  const PRIVATE_KEY = "__private__";
+  const params = new URLSearchParams(location.search);
+
+  let DATA = null, TZ = "Asia/Seoul", range = 7, shown = 20;
+
+  const dayStr = (d) => new Intl.DateTimeFormat("en-CA", {timeZone: TZ, year:"numeric", month:"2-digit", day:"2-digit"}).format(d);
+  const lastDays = (n) => { const out = []; const now = Date.now(); for (let i = n-1; i >= 0; i--) out.push(dayStr(new Date(now - i*864e5))); return out; };
+  const timeFmt = (iso, withDate=true) => { if (!iso) return ""; const d = new Date(iso);
+    return new Intl.DateTimeFormat("ko-KR", withDate ? {timeZone:TZ, month:"numeric", day:"numeric", hour:"2-digit", minute:"2-digit", hour12:false} : {timeZone:TZ, hour:"2-digit", minute:"2-digit", hour12:false}).format(d); };
+  const ago = (iso) => { const m = Math.round((Date.now() - new Date(iso))/6e4); if (m < 1) return "방금"; if (m < 60) return `${m}분 전`; const h = Math.round(m/60); if (h < 24) return `${h}시간 전`; return `${Math.round(h/24)}일 전`; };
+  const dayLabel = (s) => { const [y,m,d] = s.split("-").map(Number); const wd = "일월화수목금토"[new Date(Date.UTC(y,m-1,d)).getUTCDay()]; return `${m}/${d}(${wd})`; };
+
+  async function load() {
+    const bust = "?t=" + Date.now();
+    let data = null, demo = params.get("demo") === "1";
+    if (!demo) {
+      try { const r = await fetch("data/index.json" + bust); if (r.ok) data = await r.json(); } catch (e) {}
+      if (!data || !data.sessions || !data.sessions.length) demo = true;
+    }
+    if (demo) {
+      try { const r = await fetch("data/demo.json" + bust); if (r.ok) { data = await r.json(); data.demo = true; } } catch (e) {}
+    }
+    if (!data) { $("#updated").textContent = "데이터를 불러오지 못했습니다."; return; }
+    if (DATA && DATA.generated_at === data.generated_at && !data.demo) {  // 변경 없으면 펼친 상태 유지
+      $("#updated").textContent = `업데이트 ${ago(DATA.generated_at)} · ${TZ}`; return;
+    }
+    DATA = data; TZ = data.site?.timezone || TZ;
+    render();
+  }
+
+  function render() {
+    const s = DATA.site || {};
+    document.title = s.title || "AI Session Board";
+    $("#title").textContent = s.title || "AI Session Board";
+    $("#desc").textContent = s.description || "";
+    $("#owner").innerHTML = s.repo_url ? `<a href="${esc(s.repo_url)}" target="_blank" rel="noopener">${esc(s.owner || "GitHub")} · GitHub</a>` : esc(s.owner || "");
+    $("#updated").textContent = `업데이트 ${ago(DATA.generated_at)} · ${TZ}`;
+    $("#foot").innerHTML = s.repo_url ? `<a href="${esc(s.repo_url)}" target="_blank" rel="noopener">ai-session-board</a>` : "ai-session-board";
+    const b = $("#banner");
+    if (DATA.demo) { b.style.display = "block"; b.textContent = "예시 데이터입니다. 첫 세션이 기록되면 실제 데이터로 바뀝니다."; } else b.style.display = "none";
+
+    const today = dayStr(new Date()), week = lastDays(7), daily = DATA.daily || {};
+    const sum = (days, f) => days.reduce((a, d) => a + f(daily[d]), 0);
+    const tok = (d) => d?.usage?.total || 0, cnt = (d) => d?.sessions || 0;
+    const sessions = DATA.sessions || [];
+    const active = sessions.filter((x) => x.status === "active");
+    const weekSet = new Set(week);
+    const weekSecs = sessions.filter((x) => weekSet.has(x.started_at && dayStr(new Date(x.started_at)))).reduce((a, x) => a + (x.duration_sec || 0), 0);
+
+    $("#k-active").textContent = active.length;
+    const hostsActive = [...new Set(active.map((x) => x.host).filter(Boolean))];
+    $("#k-active-h").textContent = active.length ? hostsActive.join(", ") || "비공개 환경" : "실행 중인 세션 없음";
+    $("#k-today").textContent = fmt(tok(daily[today]));
+    $("#k-today-h").textContent = `세션 ${cnt(daily[today])}개`;
+    $("#k-week").textContent = fmt(sum(week, tok));
+    $("#k-week-h").textContent = `세션 ${sum(week, cnt)}개 · 하루 평균 ${fmt(Math.round(sum(week, tok)/7))}`;
+    $("#k-time").textContent = dur(weekSecs).replace(" 0분","");
+    $("#k-time-h").textContent = `환경 ${(DATA.hosts||[]).length}곳 · 에이전트 ${(DATA.agents||[]).length}종`;
+
+    renderChart(week, daily);
+    renderProjects(today, week);
+    renderFilters();
+    renderSessions();
+  }
+
+  function renderChart(days, daily) {
+    const W = 520, H = 210, padL = 44, padR = 8, padT = 14, padB = 28;
+    const vals = days.map((d) => daily[d]?.usage?.total || 0);
+    const max = Math.max(...vals, 1);
+    const step = niceStep(max / 4), top = Math.ceil(max / step) * step || 1;
+    const iw = W - padL - padR, ih = H - padT - padB, bw = Math.min(40, iw / days.length * 0.56);
+    const y = (v) => padT + ih - (v / top) * ih;
+    let g = "";
+    for (let v = 0; v <= top + 1e-9; v += step) {
+      g += `<line x1="${padL}" x2="${W-padR}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)" stroke-width="1"/>`;
+      g += `<text x="${padL-8}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="var(--text-3)">${fmt(v)}</text>`;
+    }
+    const today = days[days.length-1];
+    days.forEach((d, i) => {
+      const cx = padL + iw * (i + .5) / days.length, v = vals[i], h = Math.max(0, ih - (y(v) - padT));
+      const x = cx - bw/2, r = Math.min(4, h);
+      if (v > 0) g += `<path d="M${x},${padT+ih} V${padT+ih-h+r} Q${x},${padT+ih-h} ${x+r},${padT+ih-h} H${x+bw-r} Q${x+bw},${padT+ih-h} ${x+bw},${padT+ih-h+r} V${padT+ih} Z" fill="var(--bar)" opacity="${d===today?1:.78}"/>`;
+      g += `<text x="${cx}" y="${H-8}" text-anchor="middle" font-size="11" fill="${d===today?"var(--text)":"var(--text-3)"}" font-weight="${d===today?600:400}">${d===today?"오늘":dayLabel(d)}</text>`;
+      g += `<rect class="hit" data-i="${i}" x="${padL + iw*i/days.length}" y="${padT}" width="${iw/days.length}" height="${ih}" fill="transparent"/>`;
+    });
+    const c = $("#chart");
+    c.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="최근 7일 일별 토큰 사용량 막대 차트">${g}</svg><div class="tip" id="tip"></div>`;
+    const tip = $("#tip"), svg = c.querySelector("svg");
+    c.querySelectorAll(".hit").forEach((el) => {
+      const show = () => {
+        const i = +el.dataset.i, d = days[i], dd = daily[d] || {}, u = dd.usage || {};
+        tip.innerHTML = `<div>${d===today?"오늘":dayLabel(d)} · 세션 ${dd.sessions||0}개</div><b>${fmtFull(u.total)}</b> 토큰<div style="opacity:.75">입력 ${fmt(u.input)} · 출력 ${fmt(u.output)} · 캐시 ${fmt((u.cache_read||0)+(u.cache_write||0))}</div>`;
+        const sr = svg.getBoundingClientRect(), cr = c.getBoundingClientRect(), sc = sr.width / W;
+        const cx = (padL + iw*(i+.5)/days.length) * sc + sr.left - cr.left;
+        tip.style.left = Math.min(Math.max(cx, 90), cr.width - 90) + "px";
+        tip.style.top = (Math.max(y(vals[i]), padT) * sc - 6) + "px";
+        tip.style.opacity = 1;
+        el.setAttribute("fill", "rgba(127,127,127,.06)");
+      };
+      const hide = () => { tip.style.opacity = 0; el.setAttribute("fill", "transparent"); };
+      el.addEventListener("mouseenter", show); el.addEventListener("mouseleave", hide);
+      el.addEventListener("touchstart", show, {passive:true});
+    });
+    $("#chartTable").innerHTML = `<table><thead><tr><th>날짜</th><th class="num">세션</th><th class="num">입력</th><th class="num">출력</th><th class="num">캐시</th><th class="num">합계</th></tr></thead><tbody>${
+      days.map((d) => { const dd = daily[d] || {}, u = dd.usage || {}; return `<tr><td>${dayLabel(d)}</td><td class="num">${dd.sessions||0}</td><td class="num">${fmt(u.input)}</td><td class="num">${fmt(u.output)}</td><td class="num">${fmt((u.cache_read||0)+(u.cache_write||0))}</td><td class="num"><b>${fmt(u.total)}</b></td></tr>`; }).join("")
+    }</tbody></table>`;
+  }
+  function niceStep(raw) { if (raw <= 0) return 1; const p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p; }
+
+  function renderProjects(today, week) {
+    const rows = Object.entries(DATA.projects || {}).map(([name, p]) => {
+      const t = p.daily?.[today]?.total || 0, w = week.reduce((a, d) => a + (p.daily?.[d]?.total || 0), 0);
+      const ws = week.reduce((a, d) => a + (p.daily?.[d]?.sessions || 0), 0);
+      return {name, t, w, ws, last: p.last_active};
+    }).filter((r) => r.w > 0 || r.ws > 0).sort((a, b) => b.w - a.w);
+    if (!rows.length) { $("#projects").innerHTML = `<div class="empty">최근 7일간 기록이 없습니다.</div>`; return; }
+    const max = Math.max(...rows.map((r) => r.w), 1);
+    $("#projects").innerHTML = `<table><thead><tr><th>프로젝트</th><th class="num">오늘</th><th class="num">7일</th><th class="num">세션</th></tr></thead><tbody>${
+      rows.slice(0, 8).map((r) => `<tr><td><div class="pname ${r.name===PRIVATE_KEY?"private-name":""}" title="${esc(r.name)}">${r.name===PRIVATE_KEY?"🔒 비공개 세션":esc(r.name)}</div><div class="minibar" style="width:${Math.max(2, r.w/max*100)}%"></div></td><td class="num">${r.t?fmt(r.t):"–"}</td><td class="num"><b>${fmt(r.w)}</b></td><td class="num">${r.ws}</td></tr>`).join("")
+    }</tbody></table>`;
+  }
+
+  function renderFilters() {
+    const sel = $("#fHost"), cur = sel.value;
+    sel.innerHTML = `<option value="">모든 환경</option>` + (DATA.hosts || []).map((h) => `<option ${h===cur?"selected":""}>${esc(h)}</option>`).join("");
+  }
+
+  function renderSessions() {
+    const host = $("#fHost").value, st = $("#fStatus").value, days = new Set(lastDays(range));
+    const list = (DATA.sessions || []).filter((x) => {
+      if (x.status !== "active" && !days.has(dayStr(new Date(x.started_at)))) return false;
+      if (host && x.host !== host) return false;
+      if (st === "private") return x.private;
+      if (st && x.status !== st) return false;
+      return true;
+    });
+    if (!list.length) { $("#sessions").innerHTML = `<div class="card empty">조건에 맞는 세션이 없습니다.</div>`; return; }
+    $("#sessions").innerHTML = list.slice(0, shown).map(card).join("") +
+      (list.length > shown ? `<button class="card linkbtn" id="more" style="padding:12px;font-size:13.5px">더 보기 (${list.length - shown}개 남음)</button>` : "");
+    const m = $("#more"); if (m) m.addEventListener("click", () => { shown += 20; renderSessions(); });
+  }
+
+  function card(x) {
+    const badge = x.status === "active" ? `<span class="badge b-active"><span class="dot live"></span>진행 중</span>`
+      : x.status === "stale" ? `<span class="badge b-stale" title="종료 기록이 오지 않았습니다">⚠ 응답 없음</span>`
+      : `<span class="badge b-ended">종료</span>`;
+    const priv = x.private ? `<span class="badge b-private">🔒 비공개</span>` : "";
+    const u = x.usage || {};
+    const runFor = x.status === "active" ? `${ago(x.started_at).replace(" 전","")}째` : dur(x.duration_sec);
+    const info = [
+      x.project ? `<span>📁 ${esc(x.project)}</span>` : "",
+      x.host ? `<span>🖥 ${esc(x.host)}</span>` : "",
+      `<span>🤖 ${esc(x.agent || "agent")}</span>`,
+      `<span>🕒 ${timeFmt(x.started_at)}${x.ended_at ? " – " + timeFmt(x.ended_at, false) : ""} · ${runFor}</span>`,
+    ].join("");
+    const flow = (x.flow || []).length ? `<ol class="flow">${x.flow.map((f) => `<li>${f.t ? `<time>${timeFmt(f.t, false)}</time>` : ""}${esc(f.text)}</li>`).join("")}</ol>` : "";
+    const tools = Object.keys(x.tools || {}).length ? `<div class="chips">${Object.entries(x.tools).map(([k, v]) => `<span class="chip">${esc(k)} ×${v}</span>`).join("")}</div>` : "";
+    const models = (x.models || []).length ? `<div class="chips">${x.models.map((m) => `<span class="chip">${esc(m)}</span>`).join("")}</div>` : "";
+    const bd = u.total ? `<div class="breakdown"><span>입력 <b>${fmt(u.input)}</b></span><span>출력 <b>${fmt(u.output)}</b></span><span>캐시 쓰기 <b>${fmt(u.cache_write)}</b></span><span>캐시 읽기 <b>${fmt(u.cache_read)}</b></span></div>` : "";
+    const hasDetail = flow || tools || bd;
+    const label = x.private ? "사용량 보기" : (x.flow||[]).length ? `작업 흐름 ${x.flow.length}단계` : "자세히";
+    return `<article class="card sess">
+      <div class="top">
+        <div style="min-width:0">
+          <div style="display:flex;gap:6px;margin-bottom:6px;flex-wrap:wrap">${badge}${priv}</div>
+          <div class="title ${x.private?"priv":""}">${esc(x.private ? "비공개 세션" : (x.title || x.project || "제목 없음"))}</div>
+          <div class="info">${info}</div>
+        </div>
+        <div class="tok">${x.status === "active" ? "–" : fmt(u.total)}<small>${x.status === "active" ? "종료 시 집계" : "토큰"}</small></div>
+      </div>
+      ${hasDetail ? `<details><summary>${label}</summary>${flow}${tools}${models}${bd}</details>` : ""}
+    </article>`;
+  }
+
+  document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => {
+    document.querySelectorAll(".seg button").forEach((x) => x.classList.toggle("on", x === b));
+    range = +b.dataset.range; shown = 20; renderSessions();
+  }));
+  $("#fHost").addEventListener("change", () => { shown = 20; renderSessions(); });
+  $("#fStatus").addEventListener("change", () => { shown = 20; renderSessions(); });
+  $("#tableToggle").addEventListener("click", (e) => {
+    const t = $("#chartTable"), open = t.hidden; t.hidden = !open; $("#chart").hidden = open;
+    e.target.textContent = open ? "차트로 보기" : "표로 보기"; e.target.setAttribute("aria-expanded", open);
+  });
+
+  load();
+  setInterval(load, 60_000);
+})();
+</script>
+</body>
+</html>

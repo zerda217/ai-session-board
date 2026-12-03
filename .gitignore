@@ -1,0 +1,18 @@
+# 비밀값·로컬 설정
+.env
+.env.*
+!.env.example
+
+# 빌드 결과 (GitHub Actions 가 배포할 때 생성)
+docs/data/index.json
+docs/data/demo.json
+
+__pycache__/
+*.pyc
+.DS_Store
+
+# 클라이언트 로컬 데이터 (레포를 ~/.ai-session-board 에 클론한 경우)
+/queue/
+/state/
+/logs/
+*.lock

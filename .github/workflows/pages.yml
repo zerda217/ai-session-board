@@ -1,0 +1,52 @@
+name: Build & Deploy Dashboard
+
+# 세션 시작/종료 커밋이 들어올 때마다 index.json 을 다시 만들고 GitHub Pages 에 배포한다.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: "17 * * * *" # 매시간: 오래된 '진행 중' 세션을 정리하고 '오늘' 기준을 갱신
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      # 레포 Settings → Secrets and variables → Actions → Variables 탭에서 설정 (없으면 기본값)
+      ASB_SITE_TITLE: ${{ vars.ASB_SITE_TITLE }}
+      ASB_SITE_OWNER: ${{ vars.ASB_SITE_OWNER }}
+      ASB_SITE_DESCRIPTION: ${{ vars.ASB_SITE_DESCRIPTION }}
+      ASB_TIMEZONE: ${{ vars.ASB_TIMEZONE }}
+      ASB_STALE_HOURS: ${{ vars.ASB_STALE_HOURS }}
+      ASB_INDEX_DAYS: ${{ vars.ASB_INDEX_DAYS }}
+      ASB_DATA_DIR: ${{ vars.ASB_DATA_DIR }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build index
+        run: python scripts/build_index.py --demo
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
