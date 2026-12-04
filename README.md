@@ -28,6 +28,8 @@ python3 client/asb.py doctor  # 연결 점검
 python3 client/asb.py install # Claude Code hooks 등록 → 이후 모든 세션 자동 기록
 ```
 
+> Windows는 `python3` 대신 `python`, `cp` 대신 `Copy-Item`을 쓰고 `chmod`는 건너뜁니다. ([SETUP.md](guides/SETUP.md#5-1-클라이언트-받기))
+
 대시보드 주소는 `https://<your-id>.github.io/ai-session-board/` 입니다.
 데이터가 쌓이기 전에는 예시 데이터가 보이고, `?demo=1`을 붙이면 언제든 예시를 볼 수 있습니다.
 

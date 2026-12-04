@@ -52,7 +52,7 @@ _ENV_FILE: Path | None = None
 
 def _parse_env_file(path: Path) -> dict[str, str]:
     out: dict[str, str] = {}
-    for raw in path.read_text(encoding="utf-8").splitlines():
+    for raw in path.read_text(encoding="utf-8-sig").splitlines():  # 메모장 BOM 대응
         line = raw.strip()
         if not line or line.startswith("#"):
             continue
@@ -855,7 +855,8 @@ def claude_settings_path(project: bool) -> Path:
 
 
 def _hook_cmd() -> str:
-    return f'"{sys.executable}" "{SCRIPT_PATH}" hook'
+    # Windows 에서도 Git Bash·cmd 양쪽에서 안전하도록 슬래시 경로 사용
+    return f'"{Path(sys.executable).as_posix()}" "{SCRIPT_PATH.as_posix()}" hook'
 
 
 def cmd_install(a) -> int:

@@ -97,14 +97,26 @@ cd $HOME\.ai-session-board
 
 git이 없으면 레포 페이지에서 **Code → Download ZIP**으로 받아 같은 위치에 풉니다. 기기에 필요한 파일은 `client/asb.py`와 `.env` 두 개뿐입니다.
 
-Python 3.9 이상이 필요합니다 (`python3 --version`, Windows는 `py --version`). 추가 패키지는 필요 없습니다.
+Python 3.9 이상이 필요합니다. 추가 패키지는 필요 없습니다.
+
+> **Windows 주의**
+> - 명령은 `python3`이 아니라 **`python`**(또는 `py`)으로 실행하세요. Windows의 `python3`은 Microsoft Store 바로가기라서, 실행하면 `Python`이라는 글자만 출력하고 **아무것도 하지 않습니다.**
+> - PowerShell에서는 `~`가 집 폴더로 바뀌지 않습니다. `$HOME\.ai-session-board`나 `C:\dev\ai-session-board`처럼 전체 경로를 쓰세요.
+> - `chmod`는 없으므로 건너뜁니다. `.env`는 본인 사용자 폴더 아래에 두면 됩니다.
+> - 확인: `python --version`이 `Python 3.x.x`를 출력해야 합니다.
 
 ### 5-2. `.env` 만들기
 
 ```bash
+# Linux / macOS
 cp .env.example .env
-chmod 600 .env          # 본인만 읽을 수 있게 (Linux/macOS)
+chmod 600 .env          # 본인만 읽을 수 있게
 nano .env               # 또는 원하는 편집기
+```
+```powershell
+# Windows (PowerShell)
+Copy-Item .env.example .env
+notepad .env
 ```
 
 `.env`를 찾는 순서는 다음과 같고, 처음 찾은 파일을 씁니다.
@@ -131,7 +143,7 @@ nano .env               # 또는 원하는 편집기
 ### 5-3. 점검
 
 ```bash
-python3 client/asb.py doctor
+python3 client/asb.py doctor      # Windows: python client\asb.py doctor
 ```
 
 정상이면 다음과 같이 나옵니다.
@@ -155,7 +167,7 @@ python3 client/asb.py doctor
 ### 5-4. Claude Code hooks 등록
 
 ```bash
-python3 client/asb.py install
+python3 client/asb.py install     # Windows: python client\asb.py install
 ```
 
 - `~/.claude/settings.json`에 `SessionStart`와 `SessionEnd` hook이 추가됩니다. 기존 파일은 `settings.json.bak-날짜`로 백업됩니다.
