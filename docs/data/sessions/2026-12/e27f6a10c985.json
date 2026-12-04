@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "id": "e27f6a10c985",
+  "agent": "hermes",
+  "host": "wsl-hermes",
+  "status": "active",
+  "private": false,
+  "started_at": "2026-12-04T13:42:55Z",
+  "ended_at": null,
+  "duration_sec": null,
+  "end_reason": null,
+  "usage": {
+    "input": 0,
+    "output": 0,
+    "cache_write": 0,
+    "cache_read": 0,
+    "total": 0
+  },
+  "usage_by_day": {},
+  "models": [],
+  "client_version": "1.0.0",
+  "project": "hermes-test",
+  "title": "대시보드 테스트",
+  "flow": [],
+  "tools": {}
+}
