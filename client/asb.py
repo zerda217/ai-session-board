@@ -40,7 +40,7 @@ import urllib.request
 import uuid
 from pathlib import Path
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 SCHEMA = 1
 SCRIPT_PATH = Path(__file__).resolve()
 
@@ -577,10 +577,15 @@ def public_view(st: dict) -> dict:
         "usage": st.get("usage") or empty_usage(),
         "usage_by_day": st.get("usage_by_day") or {},
         "models": st.get("models") or [],
+        "platforms": st.get("platforms") or [],
+        "user_kind": st.get("user_kind") or "owner",
+        "other_users": st.get("other_users") or 0,
+        "user_tags": [] if private else (st.get("user_tags") or []),
         "client_version": VERSION,
     }
     if private:
-        doc |= {"project": None, "title": "비공개 세션", "flow": [], "tools": {}}
+        title = "다른 사용자 세션" if st.get("user_kind") in ("other", "mixed") else "비공개 세션"
+        doc |= {"project": None, "title": title, "flow": [], "tools": {}}
     else:
         show = cfg_bool("ASB_SHOW_PROMPTS", True)
         flow = st.get("flow") or []
@@ -701,6 +706,12 @@ def process_event(ev: dict) -> None:
         if not st.get("title") and st.get("flow"):
             st["title"] = st["flow"][0]["text"]
 
+        users = classify_users(tr.get("who") or [])
+        st.update(users)
+        if users["user_kind"] != "owner" and not st.get("private") \
+                and cfg("ASB_OTHERS_VISIBILITY", "private").lower() == "private":
+            st["private"], st["private_reason"] = True, "others"
+
         texts = tr["raw_prompts"] + [f["text"] for f in st.get("flow", [])]
         if not st.get("private") and has_private_tag(texts):
             st["private"], st["private_reason"] = True, "tag"
@@ -780,6 +791,47 @@ HERMES_EVENTS = [
 HERMES_MARK = "hermes-hook"
 
 
+LOCAL_PLATFORMS = {"", "cli", "tui", "desktop", "local", "terminal", "acp", "rl"}
+
+
+def is_owner(platform: str, sender: str) -> bool:
+    """ASB_OWNER_IDS 에 있는 ID 이거나 로컬 터미널(cli 등)에서 온 메시지면 본인으로 본다.
+    같은 리눅스 계정으로 SSH 접속한 다른 사람의 cli 세션은 구분할 수 없다."""
+    p, s = (platform or "").lower(), (sender or "").lower()
+    owners = {o.lower() for o in cfg_list("ASB_OWNER_IDS")}
+    if s and (s in owners or f"{p}:{s}" in owners):
+        return True
+    return p in LOCAL_PLATFORMS
+
+
+def _id_salt() -> bytes:
+    f = home_dir() / "id_salt"
+    if not f.exists():
+        f.write_text(uuid.uuid4().hex + uuid.uuid4().hex, encoding="utf-8")
+    return f.read_text(encoding="utf-8").strip().encode()
+
+
+def user_tag(platform: str, sender: str) -> str:
+    """다른 사용자 ID 를 되돌릴 수 없는 짧은 태그로 바꾼다 (기기별 비밀 salt 사용)."""
+    import hmac
+
+    return hmac.new(_id_salt(), f"{platform}:{sender}".encode(), hashlib.sha256).hexdigest()[:6]
+
+
+def classify_users(who: list) -> dict:
+    if not who:
+        return {"user_kind": "owner", "platforms": [], "other_users": 0, "user_tags": []}
+    owners = [w for w in who if is_owner(w[0], w[1])]
+    others = [w for w in who if not is_owner(w[0], w[1])]
+    kind = "owner" if not others else ("other" if not owners else "mixed")
+    return {
+        "user_kind": kind,
+        "platforms": sorted({w[0] for w in who if w[0]}),
+        "other_users": len({tuple(w) for w in others}),
+        "user_tags": sorted({user_tag(*w) for w in others}),
+    }
+
+
 def events_path(pid: str) -> Path:
     return home_dir() / "state" / f"{pid}.events.jsonl"
 
@@ -843,7 +895,7 @@ def normalize_usage(raw) -> dict:
 
 def parse_local_events(pid: str) -> dict:
     res = {
-        "prompts": [], "raw_prompts": [], "tools": {}, "models": [],
+        "prompts": [], "raw_prompts": [], "tools": {}, "models": [], "who": [],
         "usage": empty_usage(), "usage_by_day": {}, "first_ts": None, "last_ts": None,
     }
     p = events_path(pid)
@@ -866,6 +918,10 @@ def parse_local_events(pid: str) -> dict:
             res["prompts"].append({"t": e.get("t"), "text": e["text"]})
         elif kind == "tool" and e.get("name"):
             res["tools"][e["name"]] = res["tools"].get(e["name"], 0) + 1
+        elif kind == "who":
+            pair = [e.get("platform") or "", e.get("sender") or ""]
+            if pair not in res["who"]:
+                res["who"].append(pair)
         elif kind == "usage" and e.get("usage"):
             u = e["usage"]
             add_usage(res["usage"], u)
@@ -933,6 +989,10 @@ def cmd_hermes_hook(_a) -> int:
                 msg = _hermes_get(data, extra, "user_message")
                 if isinstance(msg, (dict, list)):
                     msg = json.dumps(msg, ensure_ascii=False)
+                platform = _hermes_get(data, extra, "platform")
+                sender = _hermes_get(data, extra, "sender_id", "user_id")
+                if platform or sender:
+                    append_event(pid, {"kind": "who", "platform": str(platform or ""), "sender": str(sender or "")})
                 if msg and str(msg).strip():
                     append_event(pid, {"kind": "prompt", "text": str(msg).strip()[:2000], "model": model})
             elif name == "post_api_request":
@@ -1322,7 +1382,31 @@ def cmd_doctor(_a) -> int:
     return 0 if ok else 1
 
 
-def cmd_status(_a) -> int:
+def cmd_status(a) -> int:
+    if getattr(a, "senders", False):
+        seen: dict = {}
+        for f in sorted((home_dir() / "state").rglob("*.events.jsonl")):
+            for line in f.read_text(encoding="utf-8", errors="replace").splitlines():
+                try:
+                    e = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if e.get("kind") == "who":
+                    k = (e.get("platform") or "", e.get("sender") or "")
+                    seen[k] = e.get("t") or ""
+        if not seen:
+            print("기록된 발신자가 없습니다. Hermes 로 대화한 뒤 다시 확인하세요 (최근 14일 이내 세션).")
+            return 0
+        print("최근 Hermes 발신자 (이 기기에만 저장된 원본 ID)")
+        for (p, snd), t in sorted(seen.items(), key=lambda kv: kv[1], reverse=True):
+            mark = "본인" if is_owner(p, snd) else "다른 사용자"
+            print(f"  {p or '-':10s} {snd or '-':24s} {mark:6s} 마지막 {t}")
+        print("\n본인 ID 는 .env 의 ASB_OWNER_IDS 에 추가하세요. 예: ASB_OWNER_IDS=telegram:12345678")
+        return 0
+    return _status()
+
+
+def _status() -> int:
     act = sorted((home_dir() / "state").glob("*.json"))
     print(f"진행 중(로컬) 세션 {len(act)}개")
     for f in act:
@@ -1392,7 +1476,9 @@ def main(argv=None) -> int:
         p.add_argument("--no-approve", action="store_true", help="Hermes 승인 목록을 수정하지 않음 (첫 실행 시 직접 승인)")
         p.set_defaults(fn=fn)
     sub.add_parser("doctor", help="설정 점검").set_defaults(fn=cmd_doctor)
-    sub.add_parser("status", help="로컬 상태 확인").set_defaults(fn=cmd_status)
+    p = sub.add_parser("status", help="로컬 상태 확인")
+    p.add_argument("--senders", action="store_true", help="Hermes 발신자 목록 (ASB_OWNER_IDS 설정용)")
+    p.set_defaults(fn=cmd_status)
 
     a = ap.parse_args(argv)
     return a.fn(a) or 0

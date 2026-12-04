@@ -78,6 +78,7 @@ sequenceDiagram
 | 작업 흐름 | 종료 시 transcript JSONL의 사용자 메시지 | `pre_llm_call`의 `user_message`를 로컬에 누적 |
 | 토큰 | transcript의 `message.usage` (`message.id+requestId`로 중복 제거) | `post_api_request`의 `usage` (Anthropic·OpenAI 형식, 문자열 직렬화 모두 인식) |
 | 도구 | transcript의 `tool_use` 블록 | `post_tool_call`의 `tool_name` |
+| 사용자 구분 | 항상 본인 | `pre_llm_call`의 `platform`·`sender_id` → `ASB_OWNER_IDS`와 비교 |
 | 설정 위치 | `~/.claude/settings.json` | `~/.hermes/config.yaml` + `shell-hooks-allowlist.json` |
 
 Hermes의 `on_session_end`는 대화 턴마다 실행되어 세션 종료가 아니므로 쓰지 않습니다.
@@ -102,6 +103,10 @@ Hermes의 `on_session_end`는 대화 턴마다 실행되어 세션 종료가 아
   ],
   "tools": {"Bash": 12, "Edit": 5, "mcp:github": 1},
   "models": ["claude-opus-5-5"],
+  "platforms": [],               // Hermes: ["cli"], ["telegram"] 등
+  "user_kind": "owner",          // owner | other | mixed
+  "other_users": 0,              // 다른 사용자 수
+  "user_tags": [],               // 다른 사용자 6자리 HMAC 태그 (공개 세션일 때만)
   "started_at": "2026-12-03T08:10:02Z",
   "ended_at": "2026-12-03T08:41:50Z",
   "duration_sec": 1908,

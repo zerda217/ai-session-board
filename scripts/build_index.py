@@ -188,6 +188,8 @@ def demo_sessions(now: dt.datetime) -> list[dict]:
         dur = rnd.randint(6, 140) * 60
         private = rnd.random() < 0.15
         host, agent = rnd.choice(hosts)
+        other = agent == "hermes" and rnd.random() < 0.35  # 텔레그램 봇으로 들어온 다른 사용자 세션
+        private = private or other
         project = rnd.choice(list(projects))
         steps = rnd.sample(projects[project], k=min(len(projects[project]), rnd.randint(2, 4)))
         inp, outp = rnd.randint(8, 90) * 1000, rnd.randint(3, 40) * 1000
@@ -208,7 +210,11 @@ def demo_sessions(now: dt.datetime) -> list[dict]:
             "status": "active" if active else "ended",
             "private": private,
             "project": None if private else project,
-            "title": "비공개 세션" if private else steps[0],
+            "title": ("다른 사용자 세션" if other else "비공개 세션") if private else steps[0],
+            "platforms": ["telegram"] if other else ([] if agent == "claude-code" else ["cli"]),
+            "user_kind": "other" if other else "owner",
+            "other_users": 1 if other else 0,
+            "user_tags": [],
             "flow": [] if private else [
                 {"t": fmt(start_utc + dt.timedelta(minutes=7 * k)), "text": t} for k, t in enumerate(steps)
             ],

@@ -82,6 +82,7 @@ select,.seg button{font:inherit;font-size:13px;background:var(--surface);color:v
 .b-ended{background:var(--muted-soft);color:var(--text-2)}
 .b-stale{background:var(--warn-soft);color:var(--warn)}
 .b-private{background:var(--muted-soft);color:var(--text-2)}
+.b-other{background:var(--accent-soft);color:var(--accent)}
 .chip{font-size:11.5px;background:var(--surface-2);color:var(--text-2);border-radius:6px;padding:2px 7px;font-family:var(--mono)}
 details{margin-top:10px}
 summary{cursor:pointer;color:var(--accent);font-size:12.5px;list-style:none}
@@ -139,7 +140,7 @@ footer{margin-top:28px;color:var(--text-3);font-size:12px;text-align:center}
       </div>
       <select id="fHost" aria-label="호스트"><option value="">모든 환경</option></select>
       <select id="fStatus" aria-label="상태">
-        <option value="">모든 상태</option><option value="active">진행 중</option><option value="ended">종료</option><option value="stale">응답 없음</option><option value="private">비공개</option>
+        <option value="">모든 상태</option><option value="active">진행 중</option><option value="ended">종료</option><option value="stale">응답 없음</option><option value="private">비공개</option><option value="others">다른 사용자</option>
       </select>
     </div>
     <div class="sessions" id="sessions"></div>
@@ -290,6 +291,7 @@ footer{margin-top:28px;color:var(--text-3);font-size:12px;text-align:center}
       if (x.status !== "active" && !days.has(dayStr(new Date(x.started_at)))) return false;
       if (host && x.host !== host) return false;
       if (st === "private") return x.private;
+      if (st === "others") return x.user_kind && x.user_kind !== "owner";
       if (st && x.status !== st) return false;
       return true;
     });
@@ -304,12 +306,16 @@ footer{margin-top:28px;color:var(--text-3);font-size:12px;text-align:center}
       : x.status === "stale" ? `<span class="badge b-stale" title="종료 기록이 오지 않았습니다">⚠ 응답 없음</span>`
       : `<span class="badge b-ended">종료</span>`;
     const priv = x.private ? `<span class="badge b-private">🔒 비공개</span>` : "";
+    const who = x.user_kind === "other" ? `<span class="badge b-other">👥 다른 사용자${x.other_users > 1 ? " " + x.other_users + "명" : ""}</span>`
+      : x.user_kind === "mixed" ? `<span class="badge b-other">👥 본인 + 다른 사용자 ${x.other_users}명</span>` : "";
+    const plats = (x.platforms || []).filter((p) => p && p !== "cli");
     const u = x.usage || {};
     const runFor = x.status === "active" ? `${ago(x.started_at).replace(" 전","")}째` : dur(x.duration_sec);
     const info = [
       x.project ? `<span>📁 ${esc(x.project)}</span>` : "",
       x.host ? `<span>🖥 ${esc(x.host)}</span>` : "",
-      `<span>🤖 ${esc(x.agent || "agent")}</span>`,
+      `<span>🤖 ${esc(x.agent || "agent")}${plats.length ? " · " + plats.map(esc).join(", ") : ""}</span>`,
+      (x.user_tags || []).length ? `<span title="다른 사용자 식별 태그 (원본 ID 아님)">${x.user_tags.map((t) => "#" + esc(t)).join(" ")}</span>` : "",
       `<span>🕒 ${timeFmt(x.started_at)}${x.ended_at ? " – " + timeFmt(x.ended_at, false) : ""} · ${runFor}</span>`,
     ].join("");
     const flow = (x.flow || []).length ? `<ol class="flow">${x.flow.map((f) => `<li>${f.t ? `<time>${timeFmt(f.t, false)}</time>` : ""}${esc(f.text)}</li>`).join("")}</ol>` : "";
@@ -321,8 +327,8 @@ footer{margin-top:28px;color:var(--text-3);font-size:12px;text-align:center}
     return `<article class="card sess">
       <div class="top">
         <div style="min-width:0">
-          <div style="display:flex;gap:6px;margin-bottom:6px;flex-wrap:wrap">${badge}${priv}</div>
-          <div class="title ${x.private?"priv":""}">${esc(x.private ? "비공개 세션" : (x.title || x.project || "제목 없음"))}</div>
+          <div style="display:flex;gap:6px;margin-bottom:6px;flex-wrap:wrap">${badge}${priv}${who}</div>
+          <div class="title ${x.private?"priv":""}">${esc(x.private ? (x.title || "비공개 세션") : (x.title || x.project || "제목 없음"))}</div>
           <div class="info">${info}</div>
         </div>
         <div class="tok">${x.status === "active" ? "–" : fmt(u.total)}<small>${x.status === "active" ? "종료 시 집계" : "토큰"}</small></div>

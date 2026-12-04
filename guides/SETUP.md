@@ -239,7 +239,32 @@ hermes hooks list                         # 등록 확인
 
 토큰 사용량은 Anthropic 형식(`input_tokens`, `cache_read_input_tokens` 등)과 OpenAI·OpenRouter 형식(`prompt_tokens`, `completion_tokens`, `cached_tokens`)을 모두 인식합니다. 로컬 모델처럼 provider가 `usage`를 주지 않으면 0으로 기록됩니다.
 
-### 6-3. 확인
+### 6-3. 다른 사람이 내 Hermes를 쓸 때
+
+텔레그램 봇처럼 다른 사람도 내 Hermes에 메시지를 보낼 수 있다면, 누가 보낸 세션인지 구분해서 기록합니다.
+
+| 상황 | 대시보드 표시 | 메시지 내용 |
+|---|---|---|
+| 로컬 터미널(`hermes` CLI) | 본인 | 공개 (기본 설정대로) |
+| 메신저 + `ASB_OWNER_IDS`에 있는 ID | 본인 · `telegram` | 공개 (기본 설정대로) |
+| 메신저 + 그 외 ID | **👥 다른 사용자** · "다른 사용자 세션" | **기록 안 함** (`ASB_OTHERS_VISIBILITY=private`) |
+| 본인과 다른 사람이 섞인 그룹 대화 | 👥 본인 + 다른 사용자 N명 | 기록 안 함 |
+
+**본인 ID 등록 방법**
+1. 텔레그램 등 메신저로 내 Hermes 봇에 메시지를 한 번 보냅니다.
+2. Hermes가 도는 기기에서 발신자 목록을 확인합니다.
+   ```bash
+   python3 client/asb.py status --senders
+   #  telegram   12345678                 다른 사용자  마지막 2026-12-04T13:58:10Z
+   ```
+3. 내 ID를 `.env`에 추가합니다: `ASB_OWNER_IDS=telegram:12345678`
+
+**참고**
+- 다른 사용자의 원본 ID는 대시보드에 올라가지 않습니다. 다른 사용자 세션을 공개(`ASB_OTHERS_VISIBILITY=public`)로 바꾸면, 사람을 구분할 수 있도록 기기별 비밀 salt로 만든 6자리 태그(`#a1b2c3`)만 표시합니다.
+- 토큰 사용량은 다른 사용자 세션도 오늘·7일 합계에 포함됩니다. 프로젝트 표에서는 "🔒 비공개 세션"으로 묶입니다.
+- 같은 리눅스 계정으로 SSH 접속해 `hermes` CLI를 실행하면 본인과 구분할 수 없습니다. 서버를 함께 쓰는 사람에게는 별도 계정을 주는 것을 권장합니다. 그 계정에는 hook을 설치하지 않는 한 기록되지 않습니다.
+
+### 6-4. 확인
 
 1. `hermes`를 실행하고 메시지 하나를 보낸 뒤 종료합니다 (`/exit` 또는 Ctrl+D).
 2. 레포에 `🟢 session start · wsl-hermes · …`와 `⏹ session end · …` 커밋이 생깁니다.
