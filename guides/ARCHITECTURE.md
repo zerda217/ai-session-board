@@ -6,7 +6,12 @@
 flowchart LR
   subgraph Devices["각 기기 (PC · 서버 · 노트북)"]
     CC[Claude Code] -- "SessionStart / SessionEnd hook" --> H[asb.py hook]
-    AG["다른 에이전트<br/>(Hermes 등)"] -- "asb.py run / start / end" --> Q
+    HM[Hermes Agent] -- "shell hooks<br/>on_session_start / finalize / reset" --> HH[asb.py hermes-hook]
+    HM -. "pre_llm_call / post_api_request / post_tool_call" .-> HH
+    HH -- "시작·종료" --> Q
+    HH -. "프롬프트·토큰·도구 누적" .-> EV[(state/id.events.jsonl)]
+    EV -. "종료 시 집계" .-> F
+    AG["기타 에이전트"] -- "asb.py run / start / end" --> Q
     H -- "이벤트 기록 후 즉시 반환" --> Q[(로컬 대기열<br/>~/.ai-session-board/queue)]
     Q --> F["asb.py flush<br/>(백그라운드)"]
     T[(transcript.jsonl)] -. "종료 시 사용량·흐름 파싱" .-> F
@@ -58,11 +63,26 @@ sequenceDiagram
 | `uninstall` | hook 제거 |
 | `doctor` | `.env`, 토큰, 레포 권한, 브랜치, hook 설치, 대기열, 현재 폴더의 비공개 판정 점검 |
 | `hook` | Claude Code가 호출. stdin JSON → 대기열 → 백그라운드 flush |
+| `hermes-hook` | Hermes가 호출. 시작·종료·리셋은 대기열로, 프롬프트·토큰·도구는 `state/<id>.events.jsonl`에 한 줄씩 추가 |
+| `install --hermes` / `uninstall --hermes` | `~/.hermes/config.yaml`에 hook 추가·제거 (주석 보존, 백업), 승인 목록 등록 |
 | `flush` | 대기열 전송. 실패하면 그 자리에서 멈추고 다음에 재시도 (순서 보장) |
 | `start` / `step` / `end` / `run` | hook이 없는 에이전트용 |
 | `status` | 로컬 진행 중 세션과 대기열 |
 
-## 4. 데이터 스키마
+## 4. 에이전트별 수집 방식
+
+| | Claude Code | Hermes Agent |
+|---|---|---|
+| 시작 커밋 | `SessionStart` | `on_session_start`, `on_session_reset`(새 세션) |
+| 종료 커밋 | `SessionEnd` | `on_session_finalize`, `on_session_reset`(이전 세션) |
+| 작업 흐름 | 종료 시 transcript JSONL의 사용자 메시지 | `pre_llm_call`의 `user_message`를 로컬에 누적 |
+| 토큰 | transcript의 `message.usage` (`message.id+requestId`로 중복 제거) | `post_api_request`의 `usage` (Anthropic·OpenAI 형식, 문자열 직렬화 모두 인식) |
+| 도구 | transcript의 `tool_use` 블록 | `post_tool_call`의 `tool_name` |
+| 설정 위치 | `~/.claude/settings.json` | `~/.hermes/config.yaml` + `shell-hooks-allowlist.json` |
+
+Hermes의 `on_session_end`는 대화 턴마다 실행되어 세션 종료가 아니므로 쓰지 않습니다.
+
+## 5. 데이터 스키마
 
 ### 세션 파일 `docs/data/sessions/2026-12/0c7853391c06.json`
 
@@ -104,7 +124,7 @@ sequenceDiagram
 
 "오늘"과 "최근 7일"은 브라우저에서 `site.timezone` 기준으로 계산합니다. 그래서 빌드 후 날짜가 바뀌어도 정확합니다.
 
-## 5. 실패 처리
+## 6. 실패 처리
 
 | 상황 | 동작 |
 |---|---|
@@ -114,9 +134,10 @@ sequenceDiagram
 | 강제 종료로 SessionEnd 누락 | `ASB_STALE_HOURS` 경과 후 "응답 없음"으로 표시 |
 | 컨텍스트 압축(`compact`) | 같은 세션의 재시작으로 보고 커밋하지 않음 |
 | 세션 재개(`resume`) | 같은 세션 ID면 기존 파일의 시작 시각을 유지하고 다시 active로 표시 |
-| hook 내부 오류 | 로그(`~/.ai-session-board/logs/asb.log`)만 남기고 Claude Code는 정상 진행 |
+| hook 내부 오류 | 로그(`~/.ai-session-board/logs/asb.log`)만 남기고 Claude Code·Hermes는 정상 진행 (항상 exit 0, 출력 없음) |
+| Hermes 이벤트 동시 발생 | 누적 이벤트는 한 줄씩 append 하는 방식이라 파일 잠금 없이 안전 |
 
-## 6. 보안 모델
+## 7. 보안 모델
 
 - 토큰은 각 기기의 `.env`에만 있습니다 (권한 600, `.gitignore` 처리).
 - 토큰은 **이 레포 하나**의 **Contents 쓰기** 권한만 가진 fine-grained PAT입니다. 유출되어도 피해 범위가 이 레포로 한정됩니다.

@@ -9,8 +9,10 @@ ai-session-board client (asb.py)
 
 사용법 요약:
   python3 asb.py install          # Claude Code hooks 자동 등록
+  python3 asb.py install --hermes # Hermes Agent hooks 자동 등록 (~/.hermes/config.yaml)
   python3 asb.py doctor           # 토큰·레포·설정 점검
   python3 asb.py hook             # (Claude Code 가 호출) stdin 의 hook 이벤트 처리
+  python3 asb.py hermes-hook      # (Hermes 가 호출) stdin 의 shell hook 이벤트 처리
   python3 asb.py start ...        # 범용 에이전트용 세션 시작
   python3 asb.py step ...         # 범용 에이전트용 진행 단계 기록 (로컬, 커밋 없음)
   python3 asb.py end ...          # 범용 에이전트용 세션 종료
@@ -38,7 +40,7 @@ import urllib.request
 import uuid
 from pathlib import Path
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 SCHEMA = 1
 SCRIPT_PATH = Path(__file__).resolve()
 
@@ -228,6 +230,11 @@ def project_name(cwd: str | None) -> str:
     for d in [p, *p.parents]:
         if (d / ".git").exists():
             return d.name
+    try:
+        if p.resolve() == Path.home().resolve():
+            return "home"  # 홈 폴더에서 시작한 세션 (사용자명 노출 방지)
+    except OSError:
+        pass
     return p.name or "root"
 
 
@@ -667,13 +674,16 @@ def process_event(ev: dict) -> None:
             st["private"], st["private_reason"] = decide_private(ev.get("cwd"), ev.get("private_flag"))
         tp = ev.get("transcript_path") or st.get("transcript_path")
         tr = parse_transcript(tp)
+        if not tr["prompts"] and not tr["usage"]["total"] and events_path(pid).exists():
+            tr = parse_local_events(pid)  # Hermes 등 transcript 가 없는 에이전트
         started = st.get("started_at") or (to_iso(tr["first_ts"]) if tr["first_ts"] else ev["at"])
         st["started_at"] = started
         st["path"] = st.get("path") or record_path(pid, started)
 
-        if tr["prompts"]:
+        if tr["prompts"] or tr["usage"]["total"] or tr["tools"]:
             st["flow"] = tr["prompts"] + [f for f in st.get("flow", []) if f.get("manual")]
-            st["title"] = st.get("title") or tr["prompts"][0]["text"]
+            if tr["prompts"]:
+                st["title"] = st.get("title") or tr["prompts"][0]["text"]
             st["tools"] = tr["tools"]
             st["models"] = tr["models"]
             st["usage"] = tr["usage"]
@@ -709,12 +719,14 @@ def process_event(ev: dict) -> None:
         done = home_dir() / "state" / "done"
         done.mkdir(exist_ok=True)
         state_path(pid).replace(done / f"{pid}.json")
+        if events_path(pid).exists():
+            events_path(pid).replace(done / f"{pid}.events.jsonl")
         _cleanup_done(done)
 
 
 def _cleanup_done(done: Path, days: int = 14) -> None:
     cutoff = time.time() - days * 86400
-    for f in done.glob("*.json"):
+    for f in done.glob("*.json*"):
         if f.stat().st_mtime < cutoff:
             f.unlink(missing_ok=True)
 
@@ -748,6 +760,367 @@ def flush(quiet: bool = False) -> int:
                 # 인증·권한 오류가 아니면 다음 기회에 재시도. 같은 세션의 순서를 지키기 위해 여기서 중단
                 break
         return 1 if failed else 0
+
+
+# ---------------------------------------------------------------------------
+# Hermes Agent 연동
+#   세션 시작(on_session_start)·종료(on_session_finalize/on_session_reset)에만 커밋하고,
+#   프롬프트(pre_llm_call)·토큰(post_api_request)·도구(post_tool_call)는 로컬에 누적했다가
+#   종료 커밋에 함께 담는다.
+# ---------------------------------------------------------------------------
+
+HERMES_EVENTS = [
+    "on_session_start",
+    "on_session_finalize",
+    "on_session_reset",
+    "pre_llm_call",
+    "post_api_request",
+    "post_tool_call",
+]
+HERMES_MARK = "hermes-hook"
+
+
+def events_path(pid: str) -> Path:
+    return home_dir() / "state" / f"{pid}.events.jsonl"
+
+
+def append_event(pid: str, item: dict) -> None:
+    item = {"t": now_iso(), **item}
+    # 짧은 한 줄 append 는 프로세스 간에도 줄 단위로 안전하다
+    with events_path(pid).open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(item, ensure_ascii=False) + "\n")
+
+
+def _flatten(obj, prefix="") -> dict:
+    out = {}
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            out.update(_flatten(v, f"{prefix}{k}."))
+    elif isinstance(obj, (int, float)) and not isinstance(obj, bool):
+        out[prefix[:-1]] = obj
+    return out
+
+
+def normalize_usage(raw) -> dict:
+    """Anthropic·OpenAI·OpenRouter 형식, 또는 문자열로 직렬화된 usage 객체를 공통 형식으로 바꾼다."""
+    if raw is None:
+        return empty_usage()
+    flat: dict = {}
+    if isinstance(raw, str):
+        try:
+            flat = _flatten(json.loads(raw))
+        except (json.JSONDecodeError, TypeError):
+            # 예: "CompletionUsage(completion_tokens=12, prompt_tokens=30, prompt_tokens_details=...(cached_tokens=5))"
+            for k, v in re.findall(r"['\"]?(\w+)['\"]?\s*[:=]\s*(\d+)", raw):
+                flat.setdefault(k, int(v))
+    else:
+        flat = _flatten(raw)
+    short = {}
+    for k, v in flat.items():
+        short.setdefault(k.split(".")[-1], v)
+        short[k] = v
+
+    def pick(*names):
+        for n in names:
+            if n in short and short[n] is not None:
+                return int(short[n])
+        return 0
+
+    cache_read = pick("cache_read_input_tokens", "cache_read_tokens", "prompt_tokens_details.cached_tokens",
+                      "input_tokens_details.cached_tokens", "cached_tokens")
+    cache_write = pick("cache_creation_input_tokens", "cache_write_tokens", "cache_creation_tokens")
+    output = pick("output_tokens", "completion_tokens", "output")
+    if "input_tokens" in short:  # Anthropic: input_tokens 에 캐시가 포함되지 않음
+        inp = pick("input_tokens")
+    else:  # OpenAI 계열: prompt_tokens 에 캐시 읽기가 포함됨
+        inp = max(pick("prompt_tokens", "input") - cache_read, 0)
+    u = {"input": inp, "output": output, "cache_write": cache_write, "cache_read": cache_read}
+    if not any(u.values()) and short.get("total_tokens"):
+        u["input"] = int(short["total_tokens"])
+    u["total"] = sum(u.values())
+    return u
+
+
+def parse_local_events(pid: str) -> dict:
+    res = {
+        "prompts": [], "raw_prompts": [], "tools": {}, "models": [],
+        "usage": empty_usage(), "usage_by_day": {}, "first_ts": None, "last_ts": None,
+    }
+    p = events_path(pid)
+    if not p.exists():
+        return res
+    for line in p.read_text(encoding="utf-8", errors="replace").splitlines():
+        try:
+            e = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        ts = parse_ts(e.get("t"))
+        if ts:
+            res["first_ts"] = res["first_ts"] or ts
+            res["last_ts"] = ts
+        if e.get("model") and e["model"] not in res["models"]:
+            res["models"].append(e["model"])
+        kind = e.get("kind")
+        if kind == "prompt" and e.get("text"):
+            res["raw_prompts"].append(e["text"])
+            res["prompts"].append({"t": e.get("t"), "text": e["text"]})
+        elif kind == "tool" and e.get("name"):
+            res["tools"][e["name"]] = res["tools"].get(e["name"], 0) + 1
+        elif kind == "usage" and e.get("usage"):
+            u = e["usage"]
+            add_usage(res["usage"], u)
+            day = local_day(ts) if ts else local_day(dt.datetime.now(dt.timezone.utc))
+            add_usage(res["usage_by_day"].setdefault(day, empty_usage()), u)
+    return res
+
+
+def _hermes_get(data: dict, extra: dict, *keys):
+    for k in keys:
+        for src in (data, extra):
+            v = src.get(k) if isinstance(src, dict) else None
+            if v not in (None, ""):
+                return v
+    return None
+
+
+def _hermes_project(cwd: str | None, profile: str | None) -> str:
+    name = project_name(cwd)
+    if name == "home":
+        return "hermes" if not profile or profile == "default" else f"hermes-{profile}"
+    return name
+
+
+def cmd_hermes_hook(_a) -> int:
+    """Hermes shell hook 진입점. 출력 없이 빠르게 끝나야 한다 (실패해도 Hermes 는 계속 진행)."""
+    try:
+        data = json.loads(sys.stdin.read() or "{}")
+        extra = data.get("extra") or {}
+        if isinstance(extra, str):
+            try:
+                extra = json.loads(extra)
+            except json.JSONDecodeError:
+                extra = {}
+        name = data.get("hook_event_name") or ""
+        sid = _hermes_get(data, extra, "session_id")
+        cwd = data.get("cwd") or os.getcwd()
+        profile = data.get("profile")
+        base = {
+            "agent": "hermes",
+            "cwd": cwd,
+            "project": _hermes_project(cwd, profile),
+            "private_flag": os.environ.get("ASB_PRIVATE"),
+            "at": now_iso(),
+        }
+        queued = False
+        if name == "on_session_start" and sid:
+            enqueue({"event": "start", "session_id": str(sid), **base})
+            queued = True
+        elif name == "on_session_finalize" and sid:
+            reason = "interrupted" if _hermes_get(data, extra, "interrupted") else (_hermes_get(data, extra, "reason") or "finalize")
+            enqueue({"event": "end", "session_id": str(sid), "reason": str(reason), **base})
+            queued = True
+        elif name == "on_session_reset":
+            old, new = _hermes_get(data, extra, "old_session_id"), _hermes_get(data, extra, "new_session_id")
+            if old:
+                enqueue({"event": "end", "session_id": str(old), "reason": "reset", **base})
+            if new:
+                enqueue({"event": "start", "session_id": str(new), **base})
+            queued = bool(old or new)
+        elif sid and name in ("pre_llm_call", "post_api_request", "post_tool_call"):
+            pid = public_id("hermes", str(sid))
+            model = _hermes_get(data, extra, "response_model", "model")
+            if name == "pre_llm_call":
+                msg = _hermes_get(data, extra, "user_message")
+                if isinstance(msg, (dict, list)):
+                    msg = json.dumps(msg, ensure_ascii=False)
+                if msg and str(msg).strip():
+                    append_event(pid, {"kind": "prompt", "text": str(msg).strip()[:2000], "model": model})
+            elif name == "post_api_request":
+                u = normalize_usage(_hermes_get(data, extra, "usage"))
+                if u["total"] or model:
+                    append_event(pid, {"kind": "usage", "usage": u, "model": model})
+            else:
+                tool = _hermes_get(data, extra, "tool_name") or "tool"
+                append_event(pid, {"kind": "tool", "name": str(tool)})
+        if queued:
+            spawn_flush()
+    except Exception as e:  # noqa: BLE001
+        log(f"hermes-hook error: {e!r}")
+    return 0
+
+
+# --- ~/.hermes/config.yaml 편집 (PyYAML 없이, 주석과 기존 설정을 보존) ---
+
+
+def hermes_home(arg: str | None = None) -> Path:
+    return Path(os.path.expanduser(arg or os.environ.get("HERMES_HOME") or "~/.hermes"))
+
+
+def hermes_hook_cmd() -> str:
+    import shlex
+
+    return f"{shlex.quote(sys.executable)} {shlex.quote(str(SCRIPT_PATH))} {HERMES_MARK}"
+
+
+def _block_range(lines: list[str], idx: int) -> int:
+    end = idx + 1
+    while end < len(lines) and (not lines[end].strip() or lines[end][:1] in (" ", "\t")):
+        end += 1
+    while end > idx + 1 and not lines[end - 1].strip():  # 블록 끝의 빈 줄은 블록 밖으로
+        end -= 1
+    return end
+
+
+def yaml_add_hooks(text: str, cmd: str, events: list[str]) -> str:
+    lines = text.splitlines()
+    cmd_q = json.dumps(cmd)
+    top = [i for i, l in enumerate(lines) if re.match(r"^hooks\s*:", l)]
+    if not top:
+        block = ["", "# ai-session-board: 세션 기록 (asb.py install --hermes)", "hooks:"]
+        for ev in events:
+            block += [f"  {ev}:", f"    - command: {cmd_q}", "      timeout: 15"]
+        return (text.rstrip("\n") + "\n" if text.strip() else "") + "\n".join(block).lstrip("\n") + "\n"
+    idx = top[0]
+    rest = lines[idx].split(":", 1)[1].split("#", 1)[0].strip()
+    if rest in ("{}", "null", "~"):
+        lines[idx] = "hooks:"
+    elif rest:
+        raise ValueError("hooks 가 한 줄(flow) 형식이라 자동 병합할 수 없습니다")
+    end = _block_range(lines, idx)
+    children = [l for l in lines[idx + 1:end] if l.strip() and not l.lstrip().startswith("#")]
+    ind = re.match(r"^(\s*)", children[0]).group(1) if children else "  "
+    for ev in events:
+        end = _block_range(lines, idx)
+        key = next((i for i in range(idx + 1, end) if re.match(rf"^{re.escape(ind)}{ev}\s*:", lines[i])), None)
+        if key is None:
+            lines[end:end] = [f"{ind}{ev}:", f"{ind}  - command: {cmd_q}", f"{ind}    timeout: 15"]
+            continue
+        val = lines[key].split(":", 1)[1].split("#", 1)[0].strip()
+        if val in ("[]", "null", "~"):
+            lines[key] = f"{ind}{ev}:"
+        elif val:
+            raise ValueError(f"hooks.{ev} 가 한 줄 형식이라 자동 병합할 수 없습니다")
+        nxt = next((lines[i] for i in range(key + 1, end) if lines[i].strip()), "")
+        m = re.match(r"^(\s*)- ", nxt)
+        item_ind = m.group(1) if m and len(m.group(1)) >= len(ind) else ind + "  "
+        lines[key + 1:key + 1] = [f"{item_ind}- command: {cmd_q}", f"{item_ind}  timeout: 15"]
+    return "\n".join(lines) + "\n"
+
+
+def yaml_remove_hooks(text: str) -> str:
+    lines = text.splitlines()
+    out: list[str] = []
+    skip_ind = None
+    for l in lines:
+        if skip_ind is not None:
+            cur = len(l) - len(l.lstrip())
+            if l.strip() and cur > skip_ind and not l.lstrip().startswith("- "):
+                continue  # 우리 항목의 timeout 등 하위 줄
+            skip_ind = None
+        if "- command:" in l and HERMES_MARK in l and "asb.py" in l:
+            skip_ind = len(l) - len(l.lstrip())
+            continue
+        out.append(l)
+    # 비어 버린 이벤트 키 제거
+    cleaned: list[str] = []
+    for i, l in enumerate(out):
+        m = re.match(r"^(\s+)(\w+)\s*:\s*$", l)
+        if m and m.group(2) in HERMES_EVENTS:
+            nxt = next((x for x in out[i + 1:] if x.strip()), "")
+            nind = len(nxt) - len(nxt.lstrip())
+            is_child = nxt and (nind > len(m.group(1)) or (nind == len(m.group(1)) and nxt.lstrip().startswith("- ")))
+            if not is_child:
+                continue
+        cleaned.append(l)
+    # 비어 버린 hooks: 와 우리 주석 제거
+    final: list[str] = []
+    for i, l in enumerate(cleaned):
+        if re.match(r"^hooks\s*:\s*$", l):
+            nxt = next((x for x in cleaned[i + 1:] if x.strip()), "")
+            if not nxt or not nxt[:1].isspace():
+                if final and final[-1].startswith("# ai-session-board"):
+                    final.pop()
+                continue
+        final.append(l)
+    return "\n".join(final).rstrip("\n") + "\n"
+
+
+def hermes_allowlist_add(home: Path, cmd: str, events: list[str]) -> int:
+    p = home / "shell-hooks-allowlist.json"
+    data = {}
+    if p.exists():
+        try:
+            data = json.loads(p.read_text(encoding="utf-8") or "{}")
+        except json.JSONDecodeError:
+            return -1
+    approvals = data.setdefault("approvals", [])
+    have = {(a.get("event"), a.get("command")) for a in approvals if isinstance(a, dict)}
+    added = 0
+    for ev in events:
+        if (ev, cmd) not in have:
+            approvals.append({"event": ev, "command": cmd, "approved_at": now_iso()})
+            added += 1
+    p.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return added
+
+
+def hermes_allowlist_remove(home: Path) -> None:
+    p = home / "shell-hooks-allowlist.json"
+    if not p.exists():
+        return
+    try:
+        data = json.loads(p.read_text(encoding="utf-8") or "{}")
+    except json.JSONDecodeError:
+        return
+    data["approvals"] = [a for a in data.get("approvals", []) if HERMES_MARK not in str(a.get("command", ""))]
+    p.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def install_hermes(a) -> int:
+    home = hermes_home(getattr(a, "hermes_home", None))
+    cfgp = home / "config.yaml"
+    if not home.exists():
+        print(f"Hermes 폴더가 없습니다: {home}  (--hermes-home 으로 지정하거나 Hermes 를 먼저 설치하세요)")
+        return 1
+    cmd = hermes_hook_cmd()
+    text = cfgp.read_text(encoding="utf-8") if cfgp.exists() else ""
+    text = yaml_remove_hooks(text) if text else text  # 재설치 시 중복 방지
+    try:
+        new = yaml_add_hooks(text, cmd, HERMES_EVENTS)
+    except ValueError as e:
+        print(f"✗ 자동 등록 실패: {e}\n  아래 내용을 {cfgp} 의 hooks: 아래에 직접 추가하세요:\n")
+        for ev in HERMES_EVENTS:
+            print(f"  {ev}:\n    - command: {json.dumps(cmd)}\n      timeout: 15")
+        return 1
+    if cfgp.exists():
+        backup = cfgp.with_name(f"config.yaml.bak-{dt.datetime.now():%Y%m%d%H%M%S}")
+        shutil.copy2(cfgp, backup)
+        print(f"기존 설정 백업: {backup}")
+    cfgp.write_text(new, encoding="utf-8")
+    print(f"✓ Hermes hooks 등록 완료: {cfgp}")
+    print(f"  이벤트: {', '.join(HERMES_EVENTS)}")
+    print(f"  명령: {cmd}")
+    if getattr(a, "no_approve", False):
+        print("  승인 목록은 건드리지 않았습니다. 첫 'hermes chat' 실행 시 승인 질문에 yes 로 답하세요.")
+    else:
+        n = hermes_allowlist_add(home, cmd, HERMES_EVENTS)
+        if n < 0:
+            print("  ! shell-hooks-allowlist.json 을 읽지 못해 승인 등록을 건너뜀 → 첫 실행 시 승인하세요")
+        else:
+            print(f"  승인 목록(shell-hooks-allowlist.json)에 {n}건 추가 → gateway·cron 에서도 동작")
+    print("  확인: hermes hooks list   /   hermes hooks doctor")
+    return 0
+
+
+def uninstall_hermes(a) -> int:
+    home = hermes_home(getattr(a, "hermes_home", None))
+    cfgp = home / "config.yaml"
+    if cfgp.exists():
+        shutil.copy2(cfgp, cfgp.with_name(f"config.yaml.bak-{dt.datetime.now():%Y%m%d%H%M%S}"))
+        cfgp.write_text(yaml_remove_hooks(cfgp.read_text(encoding="utf-8")), encoding="utf-8")
+    hermes_allowlist_remove(home)
+    print(f"✓ Hermes hooks 제거 완료: {cfgp}")
+    return 0
 
 
 # ---------------------------------------------------------------------------
@@ -860,6 +1233,8 @@ def _hook_cmd() -> str:
 
 
 def cmd_install(a) -> int:
+    if a.hermes:
+        return install_hermes(a)
     p = claude_settings_path(a.project)
     p.parent.mkdir(parents=True, exist_ok=True)
     data = {}
@@ -881,6 +1256,8 @@ def cmd_install(a) -> int:
 
 
 def cmd_uninstall(a) -> int:
+    if a.hermes:
+        return uninstall_hermes(a)
     p = claude_settings_path(a.project)
     if not p.exists():
         print("설정 파일이 없습니다.")
@@ -930,7 +1307,16 @@ def cmd_doctor(_a) -> int:
             line(False, "네트워크", str(e))
     s = claude_settings_path(False)
     installed = s.exists() and "asb.py" in s.read_text(encoding="utf-8")
-    line(installed, "Claude Code hooks", str(s) if installed else "미설치 → python3 asb.py install")
+    hcfg = hermes_home() / "config.yaml"
+    h_installed = hcfg.exists() and HERMES_MARK in hcfg.read_text(encoding="utf-8")
+    if installed or not hcfg.exists():
+        line(installed, "Claude Code hooks", str(s) if installed else f"미설치 → {Path(sys.executable).name} asb.py install")
+    else:
+        print(f"• Claude Code hooks: 미설치 (Claude Code 를 쓰면 {Path(sys.executable).name} asb.py install)")
+    if hcfg.exists():
+        n = len(re.findall(re.escape(HERMES_MARK), hcfg.read_text(encoding="utf-8")))
+        line(h_installed, "Hermes hooks", f"{hcfg} ({n}/{len(HERMES_EVENTS)} 이벤트)" if h_installed
+             else f"미설치 → {Path(sys.executable).name} asb.py install --hermes")
     q = list((home_dir() / "queue").glob("*.json"))
     line(not q, "전송 대기열", f"{len(q)}건 대기 중 → python3 asb.py flush" if q else "비어 있음")
     return 0 if ok else 1
@@ -957,6 +1343,7 @@ def main(argv=None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     sub.add_parser("hook", help="Claude Code hook 진입점 (stdin JSON)").set_defaults(fn=cmd_hook)
+    sub.add_parser(HERMES_MARK, help="Hermes shell hook 진입점 (stdin JSON)").set_defaults(fn=cmd_hermes_hook)
     p = sub.add_parser("flush", help="전송 대기열 처리")
     p.add_argument("--quiet", action="store_true")
     p.set_defaults(fn=lambda a: flush(a.quiet))
@@ -1000,6 +1387,9 @@ def main(argv=None) -> int:
     for name, fn, h in (("install", cmd_install, "Claude Code hooks 등록"), ("uninstall", cmd_uninstall, "hooks 제거")):
         p = sub.add_parser(name, help=h)
         p.add_argument("--project", action="store_true", help="현재 폴더의 .claude/settings.json 에 적용")
+        p.add_argument("--hermes", action="store_true", help="Claude Code 대신 Hermes Agent(~/.hermes/config.yaml)에 적용")
+        p.add_argument("--hermes-home", help="Hermes 설정 폴더 (기본: $HERMES_HOME 또는 ~/.hermes)")
+        p.add_argument("--no-approve", action="store_true", help="Hermes 승인 목록을 수정하지 않음 (첫 실행 시 직접 승인)")
         p.set_defaults(fn=fn)
     sub.add_parser("doctor", help="설정 점검").set_defaults(fn=cmd_doctor)
     sub.add_parser("status", help="로컬 상태 확인").set_defaults(fn=cmd_status)

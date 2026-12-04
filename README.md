@@ -5,7 +5,7 @@
 
 ![dashboard](guides/images/dashboard.png)
 
-- **자동 등록**: Claude Code hooks로 모든 세션이 시작·종료 시 자동으로 기록됩니다.
+- **자동 등록**: Claude Code hooks와 Hermes Agent shell hooks로 모든 세션이 시작·종료 시 자동으로 기록됩니다.
 - **커밋 두 번**: 세션 시작에 한 번, 종료에 한 번만 커밋합니다. 서버나 DB가 필요 없습니다.
 - **비공개 세션**: 경로, 마커 파일, 환경 변수, 프롬프트 태그(`#비공개`)로 지정합니다. 내용은 숨기고 사용량만 집계합니다.
 - **사용량**: 오늘과 최근 7일의 토큰, 프로젝트별 사용량, 세션별 입력·출력·캐시 내역을 보여줍니다.
@@ -33,16 +33,19 @@ python3 client/asb.py install # Claude Code hooks 등록 → 이후 모든 세�
 대시보드 주소는 `https://<your-id>.github.io/ai-session-board/` 입니다.
 데이터가 쌓이기 전에는 예시 데이터가 보이고, `?demo=1`을 붙이면 언제든 예시를 볼 수 있습니다.
 
-## 다른 에이전트 (Hermes 등)
+## Hermes Agent
 
 ```bash
-# 명령 전체를 하나의 세션으로 기록
-python3 client/asb.py run --agent hermes --project shorts-automation --title "숏츠 생성" -- <실행 명령>
+python3 client/asb.py install --hermes   # ~/.hermes/config.yaml 에 hook 6개 등록 (백업·중복 방지·승인 포함)
+hermes hooks list
+```
+세션 시작과 종료에만 커밋하고, 대화 중의 사용자 메시지, 토큰 사용량, 도구 사용은 로컬에 모았다가 종료 커밋에 함께 올립니다. CLI뿐 아니라 gateway(텔레그램 등)와 cron 세션도 기록됩니다. ([SETUP.md](guides/SETUP.md#6-hermes-agent-연결-자동-등록))
 
-# 직접 제어할 때
-SID=$(python3 client/asb.py start --agent hermes --project shorts-automation --title "숏츠 생성")
-python3 client/asb.py step --agent hermes --session-id $SID "대본 생성 완료"   # 로컬만 기록, 커밋 없음
-python3 client/asb.py end  --agent hermes --session-id $SID --input-tokens 12000 --output-tokens 3400
+## 그 밖의 에이전트
+
+```bash
+# hook이 없는 에이전트는 명령 전체를 하나의 세션으로 감싸서 기록
+python3 client/asb.py run --agent my-agent --project my-project --title "작업 제목" -- <실행 명령>
 ```
 
 ## 문서

@@ -6,8 +6,8 @@
 2. GitHub Pages 켜기 (1회)
 3. 사이트 설정을 Repository Variables에 등록 (1회, 선택)
 4. 토큰 발급 (1회, 모든 기기 공용 또는 기기별)
-5. 기기마다 클라이언트 설치와 `.env` 작성
-6. hook 등록과 점검
+5. 기기마다 클라이언트 설치와 `.env` 작성, Claude Code hook 등록
+6. Hermes Agent hook 등록 (Hermes를 쓰는 기기만)
 
 > GitHub 화면의 메뉴 이름은 시기에 따라 조금 바뀔 수 있습니다. 아래 경로가 안 보이면 같은 이름의 항목을 찾으세요.
 
@@ -199,32 +199,69 @@ tail -n 20 ~/.ai-session-board/logs/asb.log
 python3 client/asb.py flush           # 수동 재전송 (오류 메시지 출력)
 ```
 
-## 6. Claude Code 외 에이전트 연결
+## 6. Hermes Agent 연결 (자동 등록)
 
-hook이 없는 에이전트(Hermes Agent, 직접 만든 스크립트, cron 작업 등)는 CLI로 감쌉니다.
+Hermes에는 Claude Code처럼 세션 이벤트마다 스크립트를 실행하는 **shell hooks**가 있습니다. 한 번 등록하면 CLI, gateway(텔레그램 등), cron 세션이 모두 자동으로 기록됩니다.
 
-**한 번 실행하고 끝나는 작업**: `run`으로 감싸면 시작과 종료가 자동으로 처리됩니다.
+### 6-1. 설치 (Hermes가 도는 Linux/WSL에서)
+
+WSL은 Windows와 별도 환경이므로 **WSL 안에 따로** 설치합니다. 데비안 서버도 같은 방법입니다.
+
+```bash
+git clone https://github.com/<your-id>/ai-session-board.git ~/.ai-session-board
+cd ~/.ai-session-board
+cp .env.example .env && chmod 600 .env
+nano .env                                 # 토큰, ASB_REPO, ASB_HOST_LABEL=wsl-hermes 등
+python3 client/asb.py doctor
+python3 client/asb.py install --hermes    # ~/.hermes/config.yaml 에 hook 등록
+hermes hooks list                         # 등록 확인
+```
+
+`install --hermes`는 다음 작업을 합니다.
+- `~/.hermes/config.yaml`을 `config.yaml.bak-날짜`로 백업합니다.
+- 기존 주석과 다른 hook은 그대로 두고, `hooks:` 아래에 6개 이벤트를 추가합니다. 다시 실행해도 중복되지 않습니다.
+- `~/.hermes/shell-hooks-allowlist.json`에 승인을 등록합니다. Hermes는 처음 보는 hook을 `hermes chat`에서만 물어보고, gateway·cron에서는 승인이 없으면 hook을 건너뜁니다. 그래서 미리 등록해 둡니다. 직접 승인하고 싶으면 `--no-approve`를 붙이세요.
+- 프로필을 쓰면 `--hermes-home ~/.hermes/profiles/<이름>`, 또는 `HERMES_HOME` 환경 변수로 지정합니다.
+- 제거: `python3 client/asb.py uninstall --hermes`
+
+### 6-2. 등록되는 이벤트
+
+| Hermes 이벤트 | 하는 일 | 커밋 |
+|---|---|---|
+| `on_session_start` | 세션 시작 기록 (진행 중 표시) | ✅ |
+| `pre_llm_call` | 사용자 메시지를 작업 흐름에 추가 | 로컬만 |
+| `post_api_request` | API 응답의 토큰 사용량(`usage`)과 모델 누적 | 로컬만 |
+| `post_tool_call` | 도구 사용 횟수 누적 | 로컬만 |
+| `on_session_finalize` | 누적한 흐름·토큰·도구를 담아 종료 기록 | ✅ |
+| `on_session_reset` | `/new`·`/reset` 때 이전 세션 종료 + 새 세션 시작 | ✅ |
+
+`on_session_end`는 대화 턴마다 실행되는 이벤트라 쓰지 않습니다. 커밋은 세션 시작과 종료에만 생깁니다.
+
+토큰 사용량은 Anthropic 형식(`input_tokens`, `cache_read_input_tokens` 등)과 OpenAI·OpenRouter 형식(`prompt_tokens`, `completion_tokens`, `cached_tokens`)을 모두 인식합니다. 로컬 모델처럼 provider가 `usage`를 주지 않으면 0으로 기록됩니다.
+
+### 6-3. 확인
+
+1. `hermes`를 실행하고 메시지 하나를 보낸 뒤 종료합니다 (`/exit` 또는 Ctrl+D).
+2. 레포에 `🟢 session start · wsl-hermes · …`와 `⏹ session end · …` 커밋이 생깁니다.
+3. 안 생기면 `hermes hooks doctor`, `python3 client/asb.py status`, `tail ~/.ai-session-board/logs/asb.log`를 확인합니다.
+
+## 7. hook이 없는 에이전트 연결
+
+Hermes 외에 hook을 지원하지 않는 에이전트나 스크립트, cron 작업은 CLI로 감쌉니다.
+
 ```bash
 python3 ~/.ai-session-board/client/asb.py run \
-  --agent hermes --project shorts-automation --title "오늘의 숏츠 3편" \
-  -- <에이전트 실행 명령>
+  --agent my-agent --project shorts-automation --title "오늘의 숏츠 3편" \
+  -- <실행 명령>
 ```
-감싼 프로세스 안에서는 `ASB_SESSION_ID`와 `ASB_AGENT` 환경 변수를 쓸 수 있습니다. 진행 단계는 다음처럼 남깁니다 (커밋되지 않고 종료 커밋에 포함됩니다).
+감싼 프로세스 안에서는 `ASB_SESSION_ID`, `ASB_AGENT` 환경 변수를 쓸 수 있습니다. 진행 단계는 `asb.py step "단계 설명"`으로 남깁니다. 커밋은 되지 않고 종료 커밋에 포함됩니다.
+
+토큰 사용량을 아는 경우에는 종료할 때 직접 넘깁니다.
 ```bash
-python3 ~/.ai-session-board/client/asb.py step "ComfyUI 렌더 완료"
+python3 asb.py end --agent my-agent --session-id $SID --input-tokens 12000 --output-tokens 3400 --model qwen3-32b
 ```
 
-**cron 예시** (데비안 서버)
-```cron
-0 9 * * * cd /srv/shorts && /usr/bin/python3 /home/me/.ai-session-board/client/asb.py run --agent hermes --project shorts-automation --title "정기 숏츠 생성" -- ./run_daily.sh
-```
-
-**토큰 사용량을 아는 경우**: 종료 시 직접 넘깁니다.
-```bash
-python3 asb.py end --agent hermes --session-id $SID --input-tokens 12000 --output-tokens 3400 --model qwen3-32b
-```
-
-## 7. 업데이트
+## 8. 업데이트
 
 ```bash
 cd ~/.ai-session-board && git pull     # .env 는 git 이 관리하지 않으므로 그대로 유지됨
@@ -233,7 +270,7 @@ python3 client/asb.py doctor
 
 포크한 레포를 원본의 최신 코드로 맞추려면 GitHub 레포 페이지의 **Sync fork**를 씁니다.
 
-## 8. 자주 묻는 질문
+## 9. 자주 묻는 질문
 
 **Q. 진행 중 세션의 토큰이 "–"로 나와요.**
 시작과 종료에만 커밋하기 때문입니다. 종료 커밋에서 transcript를 읽어 일자별로 집계합니다.
@@ -245,4 +282,4 @@ python3 client/asb.py doctor
 종료 hook이 실행되지 않아 "응답 없음"으로 표시됩니다. 다음 세션 hook이 실행될 때 남은 대기열이 함께 전송됩니다.
 
 **Q. claude.ai 웹이나 모바일 앱 대화도 기록되나요?**
-아니요. 외부 hook을 붙일 수 없어 자동 기록이 불가능합니다. Claude Code와 CLI로 감싼 에이전트만 기록됩니다.
+아니요. 외부 hook을 붙일 수 없어 자동 기록이 불가능합니다. Claude Code, Hermes Agent, 그리고 CLI로 감싼 에이전트만 기록됩니다.

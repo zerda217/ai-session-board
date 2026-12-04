@@ -28,8 +28,8 @@ AI 에이전트를 한 곳에서만 쓰지 않습니다.
 
 | # | 요구사항 | 구현 |
 |---|---|---|
-| R1 | 모든 세션 자동 등록 | Claude Code `SessionStart`·`SessionEnd` hook. `asb.py install`이 사용자 전역 설정에 등록 |
-| R2 | 커밋은 세션 시작과 종료에만 | hook 두 개만 사용. 진행 중 단계(`step`)는 로컬에 저장하고 종료 커밋에 포함 |
+| R1 | 모든 세션 자동 등록 | Claude Code `SessionStart`·`SessionEnd` hook(`asb.py install`), Hermes shell hooks(`asb.py install --hermes`) |
+| R2 | 커밋은 세션 시작과 종료에만 | 시작·종료 이벤트만 커밋. Hermes의 프롬프트·토큰·도구 이벤트와 `step`은 로컬에 저장하고 종료 커밋에 포함 |
 | R3 | 비공개 세션 표기 | 경로, 마커 파일, 환경 변수, 기기 기본값, 프롬프트 태그 5가지 방법. 내용은 비우고 "비공개 세션"과 사용량만 기록 |
 | R4 | 오늘·7일 사용량 | 세션별 `usage_by_day`(현지 시간대 기준 일자별 토큰)를 기록하고, 대시보드에서 오늘과 최근 7일로 합산 |
 | R5 | 작업 진행 상황 | 세션별 작업 흐름(프롬프트 요약 타임라인), 도구 사용 통계, 프로젝트별 사용량 |
@@ -77,4 +77,4 @@ AI 에이전트를 한 곳에서만 쓰지 않습니다.
 - 주간 리포트 자동 생성 (Actions가 매주 월요일 지난주 요약을 md로 커밋)
 - 세션 종료 시 LLM으로 작업 요약 한 줄 생성 (프롬프트 원문 대신 요약만 공개)
 - 프로젝트별 상세 페이지, 기간 비교
-- Codex CLI, Gemini CLI 등 다른 에이전트의 hook과 transcript 파서 추가
+- Codex CLI, Gemini CLI 등 다른 에이전트의 hook 연동 추가 (Hermes는 v1.1에서 지원)
