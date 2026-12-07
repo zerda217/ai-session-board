@@ -3,28 +3,49 @@
   "id": "1e9f75296bfb",
   "agent": "hermes",
   "host": "wsl-hermes",
-  "status": "active",
+  "status": "ended",
   "private": false,
   "started_at": "2026-12-07T05:55:52Z",
-  "ended_at": null,
-  "duration_sec": null,
-  "end_reason": null,
+  "ended_at": "2026-12-07T06:03:55Z",
+  "duration_sec": 483,
+  "end_reason": "cli_close",
   "usage": {
-    "input": 0,
-    "output": 0,
-    "cache_write": 0,
-    "cache_read": 0,
-    "total": 0
+    "input": 10,
+    "output": 1349,
+    "cache_write": 22966,
+    "cache_read": 82267,
+    "total": 106592
   },
-  "usage_by_day": {},
-  "models": [],
-  "platforms": [],
+  "usage_by_day": {
+    "2026-12-07": {
+      "input": 10,
+      "output": 1349,
+      "cache_write": 22966,
+      "cache_read": 82267,
+      "total": 106592
+    }
+  },
+  "models": [
+    "claude-sonnet-5"
+  ],
+  "platforms": [
+    "cli"
+  ],
   "user_kind": "owner",
   "other_users": 0,
   "user_tags": [],
   "client_version": "1.2.0",
   "project": "hermes",
-  "title": null,
-  "flow": [],
-  "tools": {}
+  "title": "안녕 넌 어느 텔레그램으로 알림이 가니",
+  "flow": [
+    {
+      "t": "2026-12-07T05:55:53Z",
+      "text": "안녕 넌 어느 텔레그램으로 알림이 가니"
+    }
+  ],
+  "tools": {
+    "terminal": 2,
+    "search_files": 1,
+    "read_file": 1
+  }
 }
