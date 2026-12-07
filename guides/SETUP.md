@@ -97,7 +97,7 @@ cd $HOME\.ai-session-board
 
 git이 없으면 레포 페이지에서 **Code → Download ZIP**으로 받아 같은 위치에 풉니다. 기기에 필요한 파일은 `client/asb.py`와 `.env` 두 개뿐입니다.
 
-Python 3.9 이상이 필요합니다. 추가 패키지는 필요 없습니다.
+Python 3.10 이상이 필요합니다. 추가 패키지는 필요 없습니다.
 
 > **Windows 주의**
 > - 명령은 `python3`이 아니라 **`python`**(또는 `py`)으로 실행하세요. Windows의 `python3`은 Microsoft Store 바로가기라서, 실행하면 `Python`이라는 글자만 출력하고 **아무것도 하지 않습니다.**

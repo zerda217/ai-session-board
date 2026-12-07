@@ -24,7 +24,7 @@ flowchart LR
 | `hermes/setup-cron.sh` | 작업 폴더 클론, 스킬 설치, cron 등록을 한 번에 처리 |
 | `.github/ISSUE_TEMPLATE/hermes-task.yml` | "🤖 Hermes 작업 요청" 이슈 양식 (`hermes` 라벨 자동) |
 | `.github/pull_request_template.md` | PR 체크리스트 |
-| `.github/workflows/ci.yml` | PR마다 테스트 (Ubuntu·Windows, Python 3.9·3.12, 대시보드 JS 문법) |
+| `.github/workflows/ci.yml` | PR마다 테스트 (Ubuntu·Windows, Python 3.10·3.12, 대시보드 JS 문법) |
 | `.github/workflows/main-guard.yml` | Hermes 커밋이 PR 없이 main에 들어오면 실패 처리하고 경고 이슈 생성 |
 | `tests/` | 단위·흐름 테스트 (표준 라이브러리 unittest) |
 

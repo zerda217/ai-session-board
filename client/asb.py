@@ -5,7 +5,7 @@ ai-session-board client (asb.py)
 여러 환경(서버·PC·노트북)에서 실행되는 AI 세션을 GitHub 레포에 기록한다.
 - 세션 시작/종료 시점에만 커밋한다 (GitHub Contents API, git clone 불필요).
 - 모든 설정은 .env 에서 읽는다 (환경 변수가 .env 보다 우선).
-- 표준 라이브러리만 사용한다 (pip 설치 불필요, Python 3.9+).
+- 표준 라이브러리만 사용한다 (pip 설치 불필요, Python 3.10+).
 
 사용법 요약:
   python3 asb.py install          # Claude Code hooks 자동 등록

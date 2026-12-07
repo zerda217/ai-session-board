@@ -30,7 +30,7 @@ Hermes cron은 `--workdir`로 지정된 폴더의 이 파일을 자동으로 읽
 
 ## 3. 코드 규칙
 
-- **Python 3.9 이상, 표준 라이브러리만** 사용합니다. `pip install`이 필요한 의존성을 추가하지 마세요.
+- **Python 3.10 이상, 표준 라이브러리만** 사용합니다. `pip install`이 필요한 의존성을 추가하지 마세요.
 - **Windows·macOS·Linux 모두 동작**해야 합니다. 경로는 `pathlib`을 쓰고, 셸 전용 문법에 기대지 마세요.
 - **hook은 절대 실패하면 안 됩니다.** `cmd_hook`과 `cmd_hermes_hook`은 예외를 삼키고 exit 0, stdout 출력 없이 끝나야 합니다. 출력이 있으면 Claude Code나 Hermes의 컨텍스트에 섞입니다.
 - **커밋은 세션 시작과 종료에만** 합니다. 진행 중 정보는 로컬 상태 파일에 모읍니다.
