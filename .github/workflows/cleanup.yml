@@ -1,0 +1,68 @@
+name: "[HANA] 빈 세션 정리"
+
+# 매일 새벽 4시(한국 시간)에 토큰 0·내용 없는 빈 세션 기록을 삭제하고 대시보드를 다시 배포한다.
+# 기준은 scripts/cleanup_sessions.py 참고. 수동 실행 시 미리 보기(dry-run)를 선택할 수 있다.
+on:
+  schedule:
+    - cron: "0 19 * * *" # UTC 19:00 = KST 04:00
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "미리 보기만 (삭제 안 함)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: cleanup
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    env:
+      ASB_DATA_DIR: ${{ vars.ASB_DATA_DIR }}
+      ASB_CLEANUP_MIN_AGE_HOURS: ${{ vars.ASB_CLEANUP_MIN_AGE_HOURS }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Find empty sessions
+        id: find
+        run: |
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            python scripts/cleanup_sessions.py
+            echo "apply=false" >> "$GITHUB_OUTPUT"
+          else
+            python scripts/cleanup_sessions.py --apply
+            echo "apply=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Commit and push
+        if: steps.find.outputs.apply == 'true' && steps.find.outputs.count != '0'
+        env:
+          COUNT: ${{ steps.find.outputs.count }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A docs/data
+          git commit -m "🧹 [HANA] 빈 세션 ${COUNT}건 정리"
+          # 세션 기록 커밋과 겹치면 최신 main 위로 다시 올려 재시도
+          for i in 1 2 3; do
+            git push origin HEAD:main && exit 0
+            git pull --rebase origin main
+            sleep $((i * 5))
+          done
+          exit 1
+
+      - name: Redeploy dashboard
+        # GITHUB_TOKEN 으로 push 하면 다른 워크플로가 자동 실행되지 않으므로 직접 호출
+        if: steps.find.outputs.apply == 'true' && steps.find.outputs.count != '0'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run pages.yml --ref main

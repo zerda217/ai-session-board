@@ -83,7 +83,7 @@ ai-session-board/
 ├── hermes/                    # 이슈 처리 스킬 + cron 설정 스크립트
 ├── AGENTS.md                  # 에이전트 작업 규칙
 ├── .github/
-│   ├── workflows/             # pages(배포) · ci(테스트) · main-guard(감시)
+│   ├── workflows/             # pages(배포) · ci(테스트) · main-guard(감시) · cleanup([HANA] 빈 세션 정리)
 │   └── ISSUE_TEMPLATE/        # 🤖 Hermes 작업 요청 · 🐞 버그 제보
 ├── guides/                    # 기획·구조·설치 문서
 └── .env.example               # 모든 설정값 템플릿

@@ -53,6 +53,7 @@ sequenceDiagram
 | `client/asb.py` | 각 기기 | `.env` 로딩, hook 처리, 대기열과 잠금, 비공개 판정, transcript 파싱, 마스킹, GitHub 커밋, hook 설치, 점검 |
 | `scripts/build_index.py` | GitHub Actions / 로컬 | 세션 파일 집계 → `index.json`, 오래된 active를 `stale`로 처리, 예시 데이터 `demo.json` 생성 |
 | `.github/workflows/pages.yml` | GitHub Actions | push마다, 그리고 매시간 빌드 후 Pages 배포 |
+| `scripts/cleanup_sessions.py` + `.github/workflows/cleanup.yml` | GitHub Actions | **[HANA] 빈 세션 정리**: 매일 04:00(KST) 토큰 0·내용 없는 종료 세션 삭제 후 재배포 |
 | `docs/index.html` | 브라우저 | 의존성 없는 단일 파일 대시보드. 1분마다 새로고침, 라이트·다크 모드, 모바일 대응 |
 
 ### asb.py 명령
