@@ -40,7 +40,7 @@ import urllib.request
 import uuid
 from pathlib import Path
 
-VERSION = "1.2.0"
+VERSION = "1.2.1"
 SCHEMA = 1
 SCRIPT_PATH = Path(__file__).resolve()
 
@@ -706,6 +706,14 @@ def process_event(ev: dict) -> None:
         if not st.get("title") and st.get("flow"):
             st["title"] = st["flow"][0]["text"]
 
+        if not st.get("committed_start") and not (tr["prompts"] or tr["usage"]["total"] or tr["tools"] or st.get("flow")) \
+                and not (ev.get("usage") and any(ev["usage"].get(k) for k in USAGE_KEYS)):
+            # 시작 기록도 내용도 없는 종료 (예: Hermes 내부 연결 정리) → 대시보드 잡음이므로 커밋하지 않음
+            log(f"end skipped (empty, no start) {pid} reason={ev.get('reason')}")
+            state_path(pid).unlink(missing_ok=True)
+            events_path(pid).unlink(missing_ok=True)
+            return
+
         users = classify_users(tr.get("who") or [])
         st.update(users)
         if users["user_kind"] != "owner" and not st.get("private") \
@@ -946,6 +954,30 @@ def _hermes_project(cwd: str | None, profile: str | None) -> str:
     return name
 
 
+def _shape(v, depth=0):
+    """디버그용: 값의 형태만 남긴다 (문자열은 앞 24자, 메시지 본문은 길이만)."""
+    if isinstance(v, dict):
+        return {k: (f"<{len(str(x))}자>" if k in ("user_message", "assistant_response", "result", "content")
+                    else _shape(x, depth + 1)) for k, x in list(v.items())[:40]} if depth < 4 else "{…}"
+    if isinstance(v, list):
+        return [_shape(x, depth + 1) for x in v[:3]] + (["…"] if len(v) > 3 else [])
+    if isinstance(v, str):
+        return redact(v[:24]) + ("…" if len(v) > 24 else "")
+    return v
+
+
+def debug_payload(data: dict) -> None:
+    """실제 Hermes payload 형식을 확인하기 위해 로컬 로그에 형태만 남긴다 (레포에는 올라가지 않음)."""
+    try:
+        f = home_dir() / "logs" / "hermes-payloads.jsonl"
+        if f.exists() and f.stat().st_size > 500_000:
+            f.replace(f.with_suffix(".jsonl.1"))
+        with f.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps({"t": now_iso(), "payload": _shape(data)}, ensure_ascii=False) + "\n")
+    except Exception:
+        pass
+
+
 def cmd_hermes_hook(_a) -> int:
     """Hermes shell hook 진입점. 출력 없이 빠르게 끝나야 한다 (실패해도 Hermes 는 계속 진행)."""
     try:
@@ -960,6 +992,8 @@ def cmd_hermes_hook(_a) -> int:
         sid = _hermes_get(data, extra, "session_id")
         cwd = data.get("cwd") or os.getcwd()
         profile = data.get("profile")
+        if cfg_bool("ASB_DEBUG_HOOKS", True):
+            debug_payload(data)
         base = {
             "agent": "hermes",
             "cwd": cwd,
