@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "id": "0963c3a97c66",
+  "agent": "hermes",
+  "host": "wsl-hermes",
+  "status": "ended",
+  "private": false,
+  "started_at": "2026-12-07T01:17:23Z",
+  "ended_at": "2026-12-07T01:17:23Z",
+  "duration_sec": 0,
+  "end_reason": "finalize",
+  "usage": {
+    "input": 0,
+    "output": 0,
+    "cache_write": 0,
+    "cache_read": 0,
+    "total": 0
+  },
+  "usage_by_day": {},
+  "models": [],
+  "platforms": [],
+  "user_kind": "owner",
+  "other_users": 0,
+  "user_tags": [],
+  "client_version": "1.2.0",
+  "project": "hermes-agent",
+  "title": null,
+  "flow": [],
+  "tools": {}
+}
