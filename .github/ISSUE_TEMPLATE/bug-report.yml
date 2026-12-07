@@ -1,0 +1,35 @@
+name: 🐞 버그 제보
+description: 기록이 안 되거나 대시보드가 이상할 때 (사람이 먼저 확인)
+title: "[버그] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        토큰, `.env` 내용, 개인 메시지는 **절대 붙이지 마세요.** 이 레포는 공개입니다.
+        에이전트에게 맡기려면 확인 후 `hermes` 라벨을 붙여 주세요.
+  - type: dropdown
+    id: env
+    attributes:
+      label: 환경
+      multiple: true
+      options:
+        - Windows
+        - macOS
+        - Linux
+        - WSL
+        - Claude Code
+        - Hermes Agent
+        - 대시보드(브라우저)
+  - type: textarea
+    id: what
+    attributes:
+      label: 어떤 문제가 있나요?
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: doctor 결과 / 로그 (민감 정보 제거 후)
+      description: "`python client/asb.py doctor`, `~/.ai-session-board/logs/asb.log` 일부"
+      render: text

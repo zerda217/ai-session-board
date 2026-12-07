@@ -1,0 +1,41 @@
+name: Main Guard
+
+# 개인 레포에서는 에이전트와 본인이 같은 계정이라 브랜치 보호로 막을 수 없다.
+# 대신 Hermes 작업 커밋(작성자 이름에 "Hermes" 포함)이 PR 없이 main 에 들어오면 감지해 이슈로 알린다.
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "docs/data/**"
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: read
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Detect direct pushes by the agent
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          AGENT_NAME_PATTERN: ${{ vars.ASB_WORKER_NAME_PATTERN || 'Hermes' }}
+        run: |
+          bad=""
+          for sha in $(jq -r '.commits[].id' "$GITHUB_EVENT_PATH"); do
+            name=$(gh api "repos/$REPO/commits/$sha" --jq .commit.author.name)
+            case "$name" in *"$AGENT_NAME_PATTERN"*) ;; *) continue ;; esac
+            prs=$(gh api "repos/$REPO/commits/$sha/pulls" --jq 'length')
+            [ "$prs" = "0" ] && bad="$bad $sha"
+          done
+          if [ -z "$bad" ]; then
+            echo "OK: 에이전트의 main 직접 push 없음"
+            exit 0
+          fi
+          body="에이전트 커밋이 PR 없이 main 에 들어왔습니다.%0A%0A커밋:$bad%0A%0A확인 후 필요하면 되돌리고, Hermes cron 을 일시정지하세요: hermes cron pause \"[HANA] ai-session-board 이슈 처리\""
+          gh issue create --repo "$REPO" --title "⚠ 에이전트가 main 에 직접 push 했습니다" \
+            --body "$(printf '%b' "${body//%0A/\\n}")" --label "hermes:blocked" || true
+          echo "::error::에이전트의 main 직접 push 감지:$bad"
+          exit 1

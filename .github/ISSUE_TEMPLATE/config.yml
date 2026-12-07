@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 설치 가이드
+    url: https://github.com/zerda217/ai-session-board/blob/main/guides/SETUP.md
+    about: 토큰 발급, .env 설정, hook 등록 방법
+  - name: 이슈 자동화 운영 가이드
+    url: https://github.com/zerda217/ai-session-board/blob/main/guides/ISSUE_AUTOMATION.md
+    about: Hermes가 이슈를 처리하는 방식과 라벨 규칙

@@ -266,9 +266,15 @@ hermes hooks list                         # 등록 확인
 
 ### 6-4. 확인
 
+> 실행해도 시작 기록 없이 빈 종료만 생기면 `~/.ai-session-board/logs/hermes-payloads.jsonl`을 확인하세요. Hermes가 보낸 이벤트의 형태(본문 제외)가 기록되어 있습니다.
+
 1. `hermes`를 실행하고 메시지 하나를 보낸 뒤 종료합니다 (`/exit` 또는 Ctrl+D).
 2. 레포에 `🟢 session start · wsl-hermes · …`와 `⏹ session end · …` 커밋이 생깁니다.
 3. 안 생기면 `hermes hooks doctor`, `python3 client/asb.py status`, `tail ~/.ai-session-board/logs/asb.log`를 확인합니다.
+
+### 6-5. 이슈로 개발 맡기기
+
+Hermes가 GitHub 이슈를 처리해 PR을 올리게 하려면 [ISSUE_AUTOMATION.md](ISSUE_AUTOMATION.md)를 따르세요.
 
 ## 7. hook이 없는 에이전트 연결
 

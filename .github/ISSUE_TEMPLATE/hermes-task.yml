@@ -1,0 +1,54 @@
+name: 🤖 Hermes 작업 요청
+description: Hermes 에이전트가 처리할 개발·유지보수 작업
+title: "[작업] "
+labels: ["hermes"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        `hermes` 라벨이 붙은 이슈는 Hermes cron이 순서대로 처리해 PR을 올립니다.
+        **허용된 작성자(`ASB_ISSUE_AUTHORS`)가 쓴 이슈만 처리**하며, 머지는 사람이 합니다.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: 작업 종류
+      options:
+        - 기능 추가
+        - 버그 수정
+        - 문서
+        - 리팩터링·테스트
+        - 기타
+    validations:
+      required: true
+  - type: textarea
+    id: goal
+    attributes:
+      label: 무엇을 원하나요?
+      description: 결과가 어떤 모습이어야 하는지 구체적으로 적어 주세요.
+      placeholder: 예) 대시보드 세션 카드에 사용 모델 이름을 배지로 보여 주세요.
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: 완료 조건
+      description: 이 조건을 만족하면 작업이 끝난 것으로 봅니다.
+      placeholder: |
+        - [ ] 세션 카드 상단에 모델 배지 표시
+        - [ ] 모델이 없으면 배지 숨김
+        - [ ] 테스트 추가
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: 관련 파일·참고 (선택)
+      placeholder: docs/index.html 의 card() 함수
+  - type: dropdown
+    id: priority
+    attributes:
+      label: 우선순위
+      options:
+        - 보통
+        - 높음
+        - 낮음
