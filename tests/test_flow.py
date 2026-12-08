@@ -52,6 +52,8 @@ class TestSessionFlow(unittest.TestCase):
         doc = next(iter(self.repo.files.values()))
         self.assertEqual((doc["status"], doc["title"], doc["usage"]["total"], doc["tools"]),
                          ("ended", "대본 3개 작성", 10, {"terminal": 1}))
+        self.assertEqual(doc["entry"], "cli")  # 실행 경로가 기록됨 (이슈 #2)
+        self.assertEqual(doc["models"], ["m"])
 
     def test_empty_end_without_start_is_skipped(self):
         asb.process_event(self._ev("end", "ghost", reason="ws_orphan_reap"))
