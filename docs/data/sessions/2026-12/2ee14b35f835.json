@@ -5,28 +5,29 @@
   "host": "wsl-hermes",
   "status": "ended",
   "private": false,
-  "started_at": "2026-12-08T02:08:23Z",
-  "ended_at": "2026-12-08T03:26:36Z",
-  "duration_sec": 4693,
+  "started_at": "2026-12-08T04:42:57Z",
+  "ended_at": "2026-12-08T06:43:37Z",
+  "duration_sec": 7240,
   "end_reason": "ws_orphan_reap",
   "usage": {
-    "input": 180,
-    "output": 89803,
-    "cache_write": 260996,
-    "cache_read": 13463534,
-    "total": 13814513
+    "input": 609044,
+    "output": 84352,
+    "cache_write": 825705,
+    "cache_read": 25736620,
+    "total": 27255721
   },
   "usage_by_day": {
     "2026-12-08": {
-      "input": 180,
-      "output": 89803,
-      "cache_write": 260996,
-      "cache_read": 13463534,
-      "total": 13814513
+      "input": 609044,
+      "output": 84352,
+      "cache_write": 825705,
+      "cache_read": 25736620,
+      "total": 27255721
     }
   },
   "models": [
-    "claude-sonnet-5"
+    "claude-sonnet-5",
+    "gpt-6.2-sol"
   ],
   "platforms": [
     "tui"
@@ -36,25 +37,38 @@
   "user_tags": [],
   "client_version": "1.2.0",
   "project": "hermes",
-  "title": "# 출퇴근 교통 및 기상 알림 자동화 ## 목적 매일 출퇴근 경로의 실시간 교통 상황과 기상 정보를 확인하고 차량 이용 여부를 판단하여 Dis…",
+  "title": "https://m.map.kakao.com/actions/carRoute?startLoc=한화포레나미아아파트&sxEnc=MORRSQ&syEnc…",
   "flow": [
     {
-      "t": "2026-12-08T02:08:24Z",
-      "text": "# 출퇴근 교통 및 기상 알림 자동화 ## 목적 매일 출퇴근 경로의 실시간 교통 상황과 기상 정보를 확인하고 차량 이용 여부를 판단하여 Dis…"
+      "t": "2026-12-08T04:42:57Z",
+      "text": "https://m.map.kakao.com/actions/carRoute?startLoc=한화포레나미아아파트&sxEnc=MORRSQ&syEnc…"
+    },
+    {
+      "t": "2026-12-08T05:35:20Z",
+      "text": "ㅇㅣㄱㅓㅍㅏㅇㅣㅆㅓㄴㅇㅡㄹㅗ ㅎㅏㅈㅣㅁㅏㄹㄱㅗ ㄴㅗㄷㅡㄴㅏ ㄹㅓㅅㅡㅌㅡㄹㅗ ㅎㅏㄹㅅㅜㅇㅣㅆㅇㅓ? ㄱㅏㅅㅏㅇㅎㅗㅏㄴㄱㅕㅇ ㄸㅗ ㅎㅏㄴㅏ ㅁㅏㄴㄷ…"
+    },
+    {
+      "t": "2026-12-08T05:37:29Z",
+      "text": "ㅇㅣㄱㅓㅍㅏㅇㅣㅆㅓㄴㅇㅡㄹㅗ ㅎㅏㅈㅣㅁㅏㄹㄱㅗ ㄴㅗㄷㅡㄴㅏ ㄹㅓㅅㅡㅌㅡㄹㅗ ㅎㅏㄹㅅㅜㅇㅣㅆㅇㅓ? ㄱㅏㅅㅏㅇㅎㅗㅏㄴㄱㅕㅇ ㄸㅗ ㅎㅏㄴㅏ ㅁㅏㄴㄷ…"
+    },
+    {
+      "t": "2026-12-08T05:49:34Z",
+      "text": "17:30ㅇㅔ ㄷㅣㅅㅡㅋㅗㄷㅡㄹㅗ ㅂㅗㄴㅐㄴㅡㄴㄱㅓㄹㄹㅗ ㅋㅡㄹㅗㄴㅈㅏㅂㅇㅡㄹ ㄷㅡㅇㄹㅗㄱㅎㅐㅈㅜㅓ ㅎㅔㄹㅡㅁㅔㅅㅡㄹㅗ ㄷㅡㅇㄹㅗㄱㅎㅐㅅㅓ ㄷ…"
+    },
+    {
+      "t": "2026-12-08T06:02:00Z",
+      "text": "ㅇㅏㅊㅣㅁ 07:00 ㅇㅔ ㅈㅣㅂㅇㅔㅅㅓ ㅎㅗㅣㅅㅏㄹㅗ ㄱㅏㄴㅡㄴㄱㅓㄹㄹㅗㄷㅗ ㅎㅏㄴㅏ ㄷㅡㅇㄹㅗㄱㅎㅐㅈㅜㅓ"
     }
   ],
   "tools": {
-    "write_file": 35,
-    "terminal": 26,
-    "patch": 20,
-    "skill_view": 7,
-    "read_file": 7,
-    "web_search": 6,
-    "search_files": 4,
-    "skill_manage": 3,
-    "skills_list": 1,
-    "clarify": 1,
-    "web_extract": 1,
-    "execute_code": 1
+    "terminal": 48,
+    "write_file": 32,
+    "read_file": 23,
+    "skill_view": 20,
+    "search_files": 9,
+    "patch": 8,
+    "browser_exec": 5,
+    "skill_manage": 4,
+    "clarify": 1
   }
 }
