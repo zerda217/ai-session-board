@@ -3,28 +3,58 @@
   "id": "2ee14b35f835",
   "agent": "hermes",
   "host": "wsl-hermes",
-  "status": "active",
+  "status": "ended",
   "private": false,
   "started_at": "2026-12-08T02:08:23Z",
-  "ended_at": null,
-  "duration_sec": null,
-  "end_reason": null,
+  "ended_at": "2026-12-08T03:26:36Z",
+  "duration_sec": 4693,
+  "end_reason": "ws_orphan_reap",
   "usage": {
-    "input": 0,
-    "output": 0,
-    "cache_write": 0,
-    "cache_read": 0,
-    "total": 0
+    "input": 180,
+    "output": 89803,
+    "cache_write": 260996,
+    "cache_read": 13463534,
+    "total": 13814513
   },
-  "usage_by_day": {},
-  "models": [],
-  "platforms": [],
+  "usage_by_day": {
+    "2026-12-08": {
+      "input": 180,
+      "output": 89803,
+      "cache_write": 260996,
+      "cache_read": 13463534,
+      "total": 13814513
+    }
+  },
+  "models": [
+    "claude-sonnet-5"
+  ],
+  "platforms": [
+    "tui"
+  ],
   "user_kind": "owner",
   "other_users": 0,
   "user_tags": [],
   "client_version": "1.2.0",
   "project": "hermes",
-  "title": null,
-  "flow": [],
-  "tools": {}
+  "title": "# 출퇴근 교통 및 기상 알림 자동화 ## 목적 매일 출퇴근 경로의 실시간 교통 상황과 기상 정보를 확인하고 차량 이용 여부를 판단하여 Dis…",
+  "flow": [
+    {
+      "t": "2026-12-08T02:08:24Z",
+      "text": "# 출퇴근 교통 및 기상 알림 자동화 ## 목적 매일 출퇴근 경로의 실시간 교통 상황과 기상 정보를 확인하고 차량 이용 여부를 판단하여 Dis…"
+    }
+  ],
+  "tools": {
+    "write_file": 35,
+    "terminal": 26,
+    "patch": 20,
+    "skill_view": 7,
+    "read_file": 7,
+    "web_search": 6,
+    "search_files": 4,
+    "skill_manage": 3,
+    "skills_list": 1,
+    "clarify": 1,
+    "web_extract": 1,
+    "execute_code": 1
+  }
 }
