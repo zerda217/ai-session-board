@@ -83,6 +83,17 @@ select,.seg button{font:inherit;font-size:13px;background:var(--surface);color:v
 .b-stale{background:var(--warn-soft);color:var(--warn)}
 .b-private{background:var(--muted-soft);color:var(--text-2)}
 .b-other{background:var(--accent-soft);color:var(--accent)}
+.b-ai{background:var(--surface-2);color:var(--text);font-weight:600}
+.meta-line{display:flex;flex-wrap:wrap;gap:4px 12px;color:var(--text-2);font-size:12.5px;margin-top:4px}
+.meta-line span{white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.model{font-family:var(--mono);font-size:11.5px;background:var(--accent-soft);color:var(--accent);border-radius:6px;padding:1px 6px}
+.mini{display:flex;align-items:center;gap:10px;padding:8px 14px;font-size:12.5px;color:var(--text-2)}
+.mini .m-main{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mini .m-main b{color:var(--text);font-weight:600}
+.mini .m-tok{color:var(--text-3);white-space:nowrap;font-variant-numeric:tabular-nums}
+.mini-group{padding:0}
+.mini-group>summary{padding:9px 14px;color:var(--text-2);font-size:12.5px}
+.mini-group .mini{border-top:1px solid var(--grid);border-radius:0}
 .chip{font-size:11.5px;background:var(--surface-2);color:var(--text-2);border-radius:6px;padding:2px 7px;font-family:var(--mono)}
 details{margin-top:10px}
 summary{cursor:pointer;color:var(--accent);font-size:12.5px;list-style:none}
@@ -138,6 +149,7 @@ footer{margin-top:28px;color:var(--text-3);font-size:12px;text-align:center}
       <div class="seg" role="group" aria-label="기간">
         <button data-range="1">오늘</button><button data-range="7" class="on">7일</button><button data-range="30">30일</button>
       </div>
+      <select id="fAgent" aria-label="AI"><option value="">모든 AI</option></select>
       <select id="fHost" aria-label="호스트"><option value="">모든 환경</option></select>
       <select id="fStatus" aria-label="상태">
         <option value="">모든 상태</option><option value="active">진행 중</option><option value="ended">종료</option><option value="stale">응답 없음</option><option value="private">비공개</option><option value="others">다른 사용자</option>
@@ -159,6 +171,19 @@ footer{margin-top:28px;color:var(--text-3);font-size:12px;text-align:center}
   const fmtFull = (n) => (n || 0).toLocaleString("ko-KR");
   const dur = (s) => { if (s == null) return "–"; const h = Math.floor(s/3600), m = Math.round((s%3600)/60); return h ? `${h}시간 ${m}분` : `${m}분`; };
   const PRIVATE_KEY = "__private__";
+  const AGENT_NAMES = {"claude-code": "Claude Code", hermes: "Hermes Agent", codex: "Codex CLI", gemini: "Gemini CLI", agent: "에이전트"};
+  const ENTRY_NAMES = {cli: "터미널", tui: "터미널", "claude-vscode": "VS Code", vscode: "VS Code", jetbrains: "JetBrains",
+    "claude-desktop": "데스크톱 앱", desktop: "데스크톱 앱", "sdk-cli": "SDK", "sdk-ts": "SDK", "sdk-py": "SDK", web: "웹",
+    telegram: "텔레그램", discord: "디스코드", slack: "슬랙", whatsapp: "WhatsApp", signal: "Signal", email: "이메일",
+    cron: "예약 작업", webhook: "웹훅", acp: "에디터(ACP)", api: "API", run: "CLI 래퍼", manual: "수동 기록"};
+  const MODEL_FAMILIES = [[/claude/i, "Claude"], [/gpt|^o\d|openai/i, "OpenAI"], [/gemini|gemma/i, "Gemini"], [/qwen/i, "Qwen"],
+    [/llama/i, "Llama"], [/deepseek/i, "DeepSeek"], [/mistral|mixtral|codestral/i, "Mistral"], [/grok/i, "Grok"],
+    [/hermes|nous/i, "Nous Hermes"], [/kimi|moonshot/i, "Kimi"], [/glm|zhipu/i, "GLM"], [/phi-?\d/i, "Phi"]];
+  const agentName = (a) => AGENT_NAMES[a] || a || "에이전트";
+  const entryName = (e) => e ? (ENTRY_NAMES[e] || e) : "";
+  const modelFamily = (m) => { for (const [re, n] of MODEL_FAMILIES) if (re.test(m)) return n; return ""; };
+  const modelShort = (m) => String(m).split("/").pop();
+  const isEmptySession = (x) => x.status !== "active" && !(x.usage && x.usage.total) && !(x.flow || []).length && !Object.keys(x.tools || {}).length;
   const params = new URLSearchParams(location.search);
 
   let DATA = null, TZ = "Asia/Seoul", range = 7, shown = 20;
@@ -281,24 +306,54 @@ footer{margin-top:28px;color:var(--text-3);font-size:12px;text-align:center}
   }
 
   function renderFilters() {
+    const asel = $("#fAgent"), acur = asel.value;
+    asel.innerHTML = `<option value="">모든 AI</option>` + (DATA.agents || []).map((a) => `<option value="${esc(a)}" ${a===acur?"selected":""}>${esc(agentName(a))}</option>`).join("");
     const sel = $("#fHost"), cur = sel.value;
     sel.innerHTML = `<option value="">모든 환경</option>` + (DATA.hosts || []).map((h) => `<option ${h===cur?"selected":""}>${esc(h)}</option>`).join("");
   }
 
   function renderSessions() {
-    const host = $("#fHost").value, st = $("#fStatus").value, days = new Set(lastDays(range));
+    const host = $("#fHost").value, st = $("#fStatus").value, agent = $("#fAgent").value, days = new Set(lastDays(range));
     const list = (DATA.sessions || []).filter((x) => {
       if (x.status !== "active" && !days.has(dayStr(new Date(x.started_at)))) return false;
       if (host && x.host !== host) return false;
+      if (agent && (x.agent || "agent") !== agent) return false;
       if (st === "private") return x.private;
       if (st === "others") return x.user_kind && x.user_kind !== "owner";
       if (st && x.status !== st) return false;
       return true;
     });
     if (!list.length) { $("#sessions").innerHTML = `<div class="card empty">조건에 맞는 세션이 없습니다.</div>`; return; }
-    $("#sessions").innerHTML = list.slice(0, shown).map(card).join("") +
+    $("#sessions").innerHTML = groupCards(list.slice(0, shown)) +
       (list.length > shown ? `<button class="card linkbtn" id="more" style="padding:12px;font-size:13.5px">더 보기 (${list.length - shown}개 남음)</button>` : "");
     const m = $("#more"); if (m) m.addEventListener("click", () => { shown += 20; renderSessions(); });
+  }
+
+  // 토큰 0으로 끝난 세션은 한 줄로, 3건 이상 연속되면 하나로 접는다
+  function groupCards(items) {
+    let html = "", run = [];
+    const flush = () => {
+      if (run.length >= 3) {
+        const first = run[run.length - 1], last = run[0];
+        html += `<details class="card mini-group"><summary>토큰 0 세션 ${run.length}건 · ${timeFmt(first.started_at)} – ${timeFmt(last.started_at, false)}</summary>${run.map(mini).join("")}</details>`;
+      } else html += run.map((x) => `<div class="card">${mini(x)}</div>`).join("");
+      run = [];
+    };
+    for (const x of items) { if (isEmptySession(x)) run.push(x); else { flush(); html += card(x); } }
+    flush();
+    return html;
+  }
+
+  function mini(x) {
+    const where = x.folder || x.project;
+    const parts = [
+      `<b>${x.private ? "🔒 " : ""}${esc(agentName(x.agent))}</b>`,
+      x.entry ? esc(entryName(x.entry)) : "",
+      where ? `📁 ${esc(where)}` : "",
+      x.host ? `🖥 ${esc(x.host)}` : "",
+      `🕒 ${timeFmt(x.started_at)}${x.duration_sec ? " · " + dur(x.duration_sec) : ""}`,
+    ].filter(Boolean).join(" · ");
+    return `<div class="mini" title="${x.status === "stale" ? "종료 기록 없음" : "종료"} · ${esc(x.end_reason || "")}"><span class="m-main">${parts}</span><span class="m-tok">0 토큰</span></div>`;
   }
 
   function card(x) {
@@ -311,16 +366,25 @@ footer{margin-top:28px;color:var(--text-3);font-size:12px;text-align:center}
     const plats = (x.platforms || []).filter((p) => p && p !== "cli");
     const u = x.usage || {};
     const runFor = x.status === "active" ? `${ago(x.started_at).replace(" 전","")}째` : dur(x.duration_sec);
+    const entries = [...new Set([x.entry, ...plats].filter(Boolean).map(entryName))];
+    const models = (x.models || []).map((m) => {
+      const fam = modelFamily(m);
+      return `<span class="model" title="${esc(m)}">${fam ? esc(fam) + " · " : ""}${esc(modelShort(m))}</span>`;
+    }).join(" ");
+    const aiLine = [
+      `<span class="badge b-ai">🤖 ${esc(agentName(x.agent))}</span>`,
+      entries.length ? `<span>⚙ ${entries.map(esc).join(", ")}</span>` : "",
+      models,
+    ].filter(Boolean).join("");
     const info = [
-      x.project ? `<span>📁 ${esc(x.project)}</span>` : "",
+      x.project ? `<span title="프로젝트">📦 ${esc(x.project)}</span>` : "",
+      x.folder && x.folder !== x.project ? `<span title="작업 폴더">📁 ${esc(x.folder)}</span>` : "",
       x.host ? `<span>🖥 ${esc(x.host)}</span>` : "",
-      `<span>🤖 ${esc(x.agent || "agent")}${plats.length ? " · " + plats.map(esc).join(", ") : ""}</span>`,
       (x.user_tags || []).length ? `<span title="다른 사용자 식별 태그 (원본 ID 아님)">${x.user_tags.map((t) => "#" + esc(t)).join(" ")}</span>` : "",
       `<span>🕒 ${timeFmt(x.started_at)}${x.ended_at ? " – " + timeFmt(x.ended_at, false) : ""} · ${runFor}</span>`,
     ].join("");
     const flow = (x.flow || []).length ? `<ol class="flow">${x.flow.map((f) => `<li>${f.t ? `<time>${timeFmt(f.t, false)}</time>` : ""}${esc(f.text)}</li>`).join("")}</ol>` : "";
     const tools = Object.keys(x.tools || {}).length ? `<div class="chips">${Object.entries(x.tools).map(([k, v]) => `<span class="chip">${esc(k)} ×${v}</span>`).join("")}</div>` : "";
-    const models = (x.models || []).length ? `<div class="chips">${x.models.map((m) => `<span class="chip">${esc(m)}</span>`).join("")}</div>` : "";
     const bd = u.total ? `<div class="breakdown"><span>입력 <b>${fmt(u.input)}</b></span><span>출력 <b>${fmt(u.output)}</b></span><span>캐시 쓰기 <b>${fmt(u.cache_write)}</b></span><span>캐시 읽기 <b>${fmt(u.cache_read)}</b></span></div>` : "";
     const hasDetail = flow || tools || bd;
     const label = x.private ? "사용량 보기" : (x.flow||[]).length ? `작업 흐름 ${x.flow.length}단계` : "자세히";
@@ -329,11 +393,12 @@ footer{margin-top:28px;color:var(--text-3);font-size:12px;text-align:center}
         <div style="min-width:0">
           <div style="display:flex;gap:6px;margin-bottom:6px;flex-wrap:wrap">${badge}${priv}${who}</div>
           <div class="title ${x.private?"priv":""}">${esc(x.private ? (x.title || "비공개 세션") : (x.title || x.project || "제목 없음"))}</div>
+          <div class="meta-line" style="align-items:center">${aiLine}</div>
           <div class="info">${info}</div>
         </div>
         <div class="tok">${x.status === "active" ? "–" : fmt(u.total)}<small>${x.status === "active" ? "종료 시 집계" : "토큰"}</small></div>
       </div>
-      ${hasDetail ? `<details><summary>${label}</summary>${flow}${tools}${models}${bd}</details>` : ""}
+      ${hasDetail ? `<details><summary>${label}</summary>${flow}${tools}${bd}</details>` : ""}
     </article>`;
   }
 
@@ -342,6 +407,7 @@ footer{margin-top:28px;color:var(--text-3);font-size:12px;text-align:center}
     range = +b.dataset.range; shown = 20; renderSessions();
   }));
   $("#fHost").addEventListener("change", () => { shown = 20; renderSessions(); });
+  $("#fAgent").addEventListener("change", () => { shown = 20; renderSessions(); });
   $("#fStatus").addEventListener("change", () => { shown = 20; renderSessions(); });
   $("#tableToggle").addEventListener("click", (e) => {
     const t = $("#chartTable"), open = t.hidden; t.hidden = !open; $("#chart").hidden = open;

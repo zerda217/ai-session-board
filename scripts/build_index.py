@@ -176,6 +176,10 @@ def demo_sessions(now: dt.datetime) -> list[dict]:
         "ai-session-board": ["대시보드 레이아웃 작업", "hook 설치 스크립트 테스트"],
     }
     hosts = [("home-pc", "claude-code"), ("debian-server", "hermes"), ("macbook", "claude-code")]
+    folders = {"llm-eval-gate": "~/dev/llm-eval-gate", "pipeguard": "~/dev/pipeguard",
+               "shorts-automation": "~/shorts-automation", "ai-session-board": "~/dev/ai-session-board"}
+    models = {"claude-code": ["claude-opus-5-5", "claude-sonnet-5-5"], "hermes": ["claude-sonnet-5", "qwen3-32b"]}
+    entries = {"claude-code": ["cli", "claude-vscode", "claude-desktop"], "hermes": ["cli", "telegram", "cron"]}
     tools = ["Bash", "Read", "Edit", "Write", "Grep", "WebSearch", "Glob"]
     out = []
     for i in range(46):
@@ -219,7 +223,9 @@ def demo_sessions(now: dt.datetime) -> list[dict]:
                 {"t": fmt(start_utc + dt.timedelta(minutes=7 * k)), "text": t} for k, t in enumerate(steps)
             ],
             "tools": {} if private else {t: rnd.randint(1, 30) for t in rnd.sample(tools, 4)},
-            "models": ["claude-opus-5-5"] if agent == "claude-code" else ["local-llm"],
+            "models": [rnd.choice(models[agent])],
+            "entry": "telegram" if other else rnd.choice(entries[agent]),
+            "folder": None if private else folders[project],
             "started_at": fmt(start_utc),
             "ended_at": None if active else fmt(end_utc),
             "duration_sec": None if active else dur,
@@ -227,6 +233,14 @@ def demo_sessions(now: dt.datetime) -> list[dict]:
             "usage": usage if not active else empty_usage(),
             "usage_by_day": {day: usage} if not active else {},
         })
+    for j in range(5):  # 토큰 0으로 끝난 세션 (한 줄 표시 예시)
+        t = now - dt.timedelta(hours=3, minutes=7 * j)
+        fmt = lambda d: d.isoformat(timespec="seconds").replace("+00:00", "Z")  # noqa: E731
+        out.append({"schema": 1, "id": f"demo-empty{j}", "agent": "hermes", "host": "debian-server",
+                    "status": "ended", "private": False, "project": "hermes", "folder": "~/.hermes/hermes-agent",
+                    "entry": "cli", "title": None, "flow": [], "tools": {}, "models": [],
+                    "started_at": fmt(t), "ended_at": fmt(t), "duration_sec": 0, "end_reason": "finalize",
+                    "usage": empty_usage(), "usage_by_day": {}})
     return out
 
 

@@ -59,6 +59,36 @@ class TestPrivacy(unittest.TestCase):
         self.assertEqual(doc["tools"], {})
 
 
+class TestSessionDisplay(unittest.TestCase):
+    """이슈 #2: 세션 카드에 폴더·기능(실행 경로)·모델 표시"""
+
+    def test_display_folder(self):
+        home = Path.home()
+        self.assertEqual(asb.display_folder(str(home)), "~")
+        self.assertEqual(asb.display_folder(str(home / "dev" / "proj")), "~/dev/proj")
+        self.assertIn("[redacted]", asb.display_folder("/data/10.0.0.1/x"))
+        long = asb.display_folder(str(home / ("a" * 30) / ("b" * 30) / "leaf"))
+        self.assertTrue(long.startswith("…/") and long.endswith("/leaf") and len(long) <= 60)
+        self.assertIsNone(asb.display_folder(None))
+
+    def test_public_view_includes_entry_folder_models(self):
+        st = {"id": "x", "private": False, "project": "proj", "cwd": str(Path.home() / "dev" / "proj"),
+              "entry": "telegram", "models": ["claude-sonnet-5"], "flow": [], "tools": {}}
+        doc = asb.public_view(st)
+        self.assertEqual((doc["folder"], doc["entry"], doc["models"]), ("~/dev/proj", "telegram", ["claude-sonnet-5"]))
+
+    def test_private_hides_folder(self):
+        st = {"id": "x", "private": True, "project": "secret", "cwd": "/srv/secret", "entry": "cli"}
+        doc = asb.public_view(st)
+        self.assertIsNone(doc["folder"])
+        self.assertIsNone(doc["project"])
+
+    def test_folder_can_be_disabled(self):
+        with EnvPatch(ASB_SHOW_FOLDER="false"):
+            doc = asb.public_view({"id": "x", "private": False, "cwd": "/srv/p", "flow": [], "tools": {}})
+        self.assertIsNone(doc["folder"])
+
+
 class TestTranscript(unittest.TestCase):
     def test_usage_dedup_and_prompts(self):
         lines = [

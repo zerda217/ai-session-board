@@ -103,7 +103,10 @@ Hermes의 `on_session_end`는 대화 턴마다 실행되어 세션 종료가 아
     {"t": "2026-12-03T08:23:43Z", "text": "테스트도 작성하고 PR 올려줘"}
   ],
   "tools": {"Bash": 12, "Edit": 5, "mcp:github": 1},
-  "models": ["claude-opus-5-5"],
+  "models": ["claude-opus-5-5"],    // 대시보드에서 "Claude · claude-opus-5-5"처럼 계열과 함께 표시
+  "entry": "cli",                // 실행 경로: Claude Code는 CLAUDE_CODE_ENTRYPOINT(cli, claude-vscode 등),
+                                 //   Hermes는 platform(cli, telegram, cron 등), CLI 래퍼는 run/manual
+  "folder": "~/dev/pipeguard",   // 작업 폴더 (홈은 ~, 폴더 이름 단위 마스킹, 60자 제한). 비공개면 null
   "platforms": [],               // Hermes: ["cli"], ["telegram"] 등
   "user_kind": "owner",          // owner | other | mixed
   "other_users": 0,              // 다른 사용자 수

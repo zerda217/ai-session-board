@@ -40,7 +40,7 @@ import urllib.request
 import uuid
 from pathlib import Path
 
-VERSION = "1.2.1"
+VERSION = "1.3.0"
 SCHEMA = 1
 SCRIPT_PATH = Path(__file__).resolve()
 
@@ -560,6 +560,27 @@ def record_path(pid: str, started_at: str) -> str:
     return f"{cfg('ASB_DATA_DIR', 'docs/data/sessions').strip('/')}/{month}/{pid}.json"
 
 
+def display_folder(cwd: str | None) -> str | None:
+    """작업 폴더를 공개용으로 바꾼다: 홈 경로는 ~ 로, 민감 패턴은 마스킹, 너무 길면 앞부분 생략."""
+    if not cwd:
+        return None
+    try:
+        p = Path(cwd)
+        home = Path.home()
+        rel = p.relative_to(home)
+        text = "~" if str(rel) == "." else str(Path("~") / rel)
+    except (ValueError, OSError):
+        text = str(cwd)
+    # 경로 전체에 redact 를 걸면 긴 경로가 "긴 키 문자열"로 오인되므로 폴더 이름 단위로 검사
+    parts = re.split(r"[\\/]", text)
+    parts = [redact(x) if x not in ("~", "") else x for x in parts]
+    text = "/".join(parts)
+    while len(text) > 60 and len(parts) > 1:  # 앞쪽 폴더부터 생략
+        parts = parts[1:]
+        text = "…/" + "/".join(parts)
+    return text if len(text) <= 60 else "…" + text[-59:]
+
+
 def public_view(st: dict) -> dict:
     """로컬 상태에서 GitHub 에 올릴 공개 레코드를 만든다. 비공개면 내용 필드를 비운다."""
     private = bool(st.get("private"))
@@ -577,6 +598,7 @@ def public_view(st: dict) -> dict:
         "usage": st.get("usage") or empty_usage(),
         "usage_by_day": st.get("usage_by_day") or {},
         "models": st.get("models") or [],
+        "entry": st.get("entry") or None,
         "platforms": st.get("platforms") or [],
         "user_kind": st.get("user_kind") or "owner",
         "other_users": st.get("other_users") or 0,
@@ -585,7 +607,7 @@ def public_view(st: dict) -> dict:
     }
     if private:
         title = "다른 사용자 세션" if st.get("user_kind") in ("other", "mixed") else "비공개 세션"
-        doc |= {"project": None, "title": title, "flow": [], "tools": {}}
+        doc |= {"project": None, "folder": None, "title": title, "flow": [], "tools": {}}
     else:
         show = cfg_bool("ASB_SHOW_PROMPTS", True)
         flow = st.get("flow") or []
@@ -594,6 +616,7 @@ def public_view(st: dict) -> dict:
             flow = flow[:2] + [{"t": None, "text": f"… {len(flow) - maxn} 단계 생략 …"}] + flow[-(maxn - 2):]
         doc |= {
             "project": st.get("project"),
+            "folder": display_folder(st.get("cwd")) if cfg_bool("ASB_SHOW_FOLDER", True) else None,
             "title": st.get("title") if show else None,
             "flow": [{"t": f.get("t"), "text": clean_text(f["text"])} for f in flow] if show else [],
             "tools": dict(sorted((st.get("tools") or {}).items(), key=lambda kv: -kv[1])[:12]),
@@ -644,6 +667,7 @@ def process_event(ev: dict) -> None:
             "raw_session_id": ev["session_id"],
             "cwd": ev.get("cwd"),
             "transcript_path": ev.get("transcript_path"),
+            "entry": ev.get("entry") or st.get("entry"),
             "project": ev.get("project") or project_name(ev.get("cwd")),
             "title": ev.get("title") or st.get("title"),
             "status": "active",
@@ -672,6 +696,7 @@ def process_event(ev: dict) -> None:
             "agent": agent,
             "raw_session_id": ev["session_id"],
             "cwd": ev.get("cwd"),
+            "entry": ev.get("entry"),
             "project": ev.get("project") or project_name(ev.get("cwd")),
             "flow": [],
         }
@@ -716,6 +741,8 @@ def process_event(ev: dict) -> None:
 
         users = classify_users(tr.get("who") or [])
         st.update(users)
+        if not st.get("entry") and users["platforms"]:
+            st["entry"] = users["platforms"][0]
         if users["user_kind"] != "owner" and not st.get("private") \
                 and cfg("ASB_OTHERS_VISIBILITY", "private").lower() == "private":
             st["private"], st["private_reason"] = True, "others"
@@ -996,6 +1023,7 @@ def cmd_hermes_hook(_a) -> int:
             debug_payload(data)
         base = {
             "agent": "hermes",
+            "entry": str(_hermes_get(data, extra, "platform", "source") or ""),
             "cwd": cwd,
             "project": _hermes_project(cwd, profile),
             "private_flag": os.environ.get("ASB_PRIVATE"),
@@ -1238,6 +1266,7 @@ def cmd_hook(_args) -> int:
             "transcript_path": data.get("transcript_path"),
             "source": data.get("source"),
             "reason": data.get("reason"),
+            "entry": os.environ.get("CLAUDE_CODE_ENTRYPOINT") or "cli",
             "private_flag": os.environ.get("ASB_PRIVATE"),
             "at": now_iso(),
         }
@@ -1254,6 +1283,7 @@ def _cli_event(kind: str, a, session_id: str) -> dict:
         "agent": a.agent,
         "session_id": session_id,
         "cwd": a.cwd or os.getcwd(),
+        "entry": "run" if getattr(a, "command", None) else "manual",
         "at": now_iso(),
         "private_flag": "1" if getattr(a, "private", False) else ("0" if getattr(a, "public", False) else os.environ.get("ASB_PRIVATE")),
     }
