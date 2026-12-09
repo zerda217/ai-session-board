@@ -3,30 +3,59 @@
   "id": "c2bb5294d77f",
   "agent": "hermes",
   "host": "wsl-hermes",
-  "status": "active",
+  "status": "ended",
   "private": false,
   "started_at": "2026-12-09T06:20:51Z",
-  "ended_at": null,
-  "duration_sec": null,
-  "end_reason": null,
+  "ended_at": "2026-12-09T06:25:42Z",
+  "duration_sec": 291,
+  "end_reason": "cli_close",
   "usage": {
-    "input": 0,
-    "output": 0,
-    "cache_write": 0,
-    "cache_read": 0,
-    "total": 0
+    "input": 22,
+    "output": 4220,
+    "cache_write": 40315,
+    "cache_read": 304874,
+    "total": 349431
   },
-  "usage_by_day": {},
-  "models": [],
+  "usage_by_day": {
+    "2026-12-09": {
+      "input": 22,
+      "output": 4220,
+      "cache_write": 40315,
+      "cache_read": 304874,
+      "total": 349431
+    }
+  },
+  "models": [
+    "claude-sonnet-5"
+  ],
   "entry": "cli",
-  "platforms": [],
+  "platforms": [
+    "cli"
+  ],
   "user_kind": "owner",
   "other_users": 0,
   "user_tags": [],
   "client_version": "1.3.0",
   "project": "hermes",
   "folder": "~/miniconda3/envs/hermes/hermes",
-  "title": null,
-  "flow": [],
-  "tools": {}
+  "title": "github.com/zerda217/ai-session-board 에 이슈 등록된 것 있는지 확인하는 크론잡 신규로 등록해 줘",
+  "flow": [
+    {
+      "t": "2026-12-09T06:20:52Z",
+      "text": "github.com/zerda217/ai-session-board 에 이슈 등록된 것 있는지 확인하는 크론잡 신규로 등록해 줘"
+    },
+    {
+      "t": "2026-12-09T06:23:18Z",
+      "text": "[ASYNC DELEGATION COMPLETE — deleg_afbf945b] A background subagent you dispatch…"
+    }
+  ],
+  "tools": {
+    "terminal": 4,
+    "cronjob_manage": 2,
+    "skill_view": 1,
+    "tool_search": 1,
+    "tool_describe": 1,
+    "clarify": 1,
+    "manage_connections": 1
+  }
 }
