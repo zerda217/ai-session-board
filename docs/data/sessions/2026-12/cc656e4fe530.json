@@ -3,30 +3,60 @@
   "id": "cc656e4fe530",
   "agent": "hermes",
   "host": "wsl-hermes",
-  "status": "active",
+  "status": "ended",
   "private": false,
   "started_at": "2026-12-10T08:47:02Z",
-  "ended_at": null,
-  "duration_sec": null,
-  "end_reason": null,
+  "ended_at": "2026-12-10T08:58:53Z",
+  "duration_sec": 711,
+  "end_reason": "cli_close",
   "usage": {
-    "input": 0,
-    "output": 0,
+    "input": 274511,
+    "output": 11221,
     "cache_write": 0,
-    "cache_read": 0,
-    "total": 0
+    "cache_read": 1364608,
+    "total": 1650340
   },
-  "usage_by_day": {},
-  "models": [],
+  "usage_by_day": {
+    "2026-12-10": {
+      "input": 274511,
+      "output": 11221,
+      "cache_write": 0,
+      "cache_read": 1364608,
+      "total": 1650340
+    }
+  },
+  "models": [
+    "gpt-6.2-sol"
+  ],
   "entry": "cli",
-  "platforms": [],
+  "platforms": [
+    "cli"
+  ],
   "user_kind": "owner",
   "other_users": 0,
   "user_tags": [],
   "client_version": "1.3.0",
   "project": "hermes",
   "folder": "~/miniconda3/envs/hermes/hermes",
-  "title": null,
-  "flow": [],
-  "tools": {}
+  "title": "https://github.com/nexu-io/opengame MAKE A GAME.",
+  "flow": [
+    {
+      "t": "2026-12-10T08:47:02Z",
+      "text": "https://github.com/nexu-io/opengame MAKE A GAME."
+    },
+    {
+      "t": "2026-12-10T08:58:42Z",
+      "text": "[IMPORTANT: 2 background process results arrived while this session was busy. T…"
+    }
+  ],
+  "tools": {
+    "terminal": 20,
+    "skill_view": 7,
+    "write_file": 4,
+    "browser_exec": 3,
+    "tool_search": 2,
+    "patch": 2,
+    "tool_describe": 1,
+    "tool_call": 1
+  }
 }
