@@ -5,63 +5,65 @@
   "host": "wsl-hermes",
   "status": "ended",
   "private": false,
-  "started_at": "2026-12-06T01:04:20Z",
-  "ended_at": "2026-12-08T12:21:06Z",
-  "duration_sec": 213406,
+  "started_at": "2026-12-08T12:23:54Z",
+  "ended_at": "2026-12-10T11:58:48Z",
+  "duration_sec": 171294,
   "end_reason": "ws_orphan_reap",
   "usage": {
-    "input": 22,
-    "output": 10798,
-    "cache_write": 804668,
-    "cache_read": 1332940,
-    "total": 2148428
+    "input": 90,
+    "output": 66645,
+    "cache_write": 688097,
+    "cache_read": 12265017,
+    "total": 13019849
   },
   "usage_by_day": {
-    "2026-12-06": {
-      "input": 6,
-      "output": 1789,
-      "cache_write": 261430,
-      "cache_read": 260579,
-      "total": 523804
-    },
     "2026-12-08": {
-      "input": 16,
-      "output": 9009,
-      "cache_write": 543238,
-      "cache_read": 1072361,
-      "total": 1624624
+      "input": 90,
+      "output": 66645,
+      "cache_write": 688097,
+      "cache_read": 12265017,
+      "total": 13019849
     }
   },
   "models": [
     "claude-sonnet-5-5"
   ],
+  "entry": "local",
   "platforms": [
     "tui"
   ],
   "user_kind": "owner",
   "other_users": 0,
   "user_tags": [],
-  "client_version": "1.2.0",
+  "client_version": "1.3.0",
   "project": "hermes",
-  "title": "Cronjob Response: [HANA]tbc-prepare (job_id: bca1ffce2163) ------------- ⚠️ Cro…",
+  "folder": "~/miniconda3/envs/hermes/hermes",
+  "title": "upload.py --auth 방식으로 진행해 줘",
   "flow": [
     {
-      "t": "2026-12-06T01:04:20Z",
-      "text": "Cronjob Response: [HANA]tbc-prepare (job_id: bca1ffce2163) ------------- ⚠️ Cro…"
+      "t": "2026-12-08T12:23:54Z",
+      "text": "upload.py --auth 방식으로 진행해 줘"
     },
     {
-      "t": "2026-12-08T12:05:10Z",
-      "text": "유튜브 토큰을 다시 받는게 어려워. 작업을 2개로 쪼개고 싶어."
+      "t": "2026-12-08T12:33:51Z",
+      "text": "~/data 폴더 다시 살렸어. 확인해 줘"
     },
     {
-      "t": "2026-12-08T12:13:31Z",
-      "text": "유튜브 토큰 없이 mcp 연결해서 유튜브에 직접 업로드 연동할 수 있을까?"
+      "t": "2026-12-08T12:38:17Z",
+      "text": "3. 합의한 작업을 바로 시작해 줘."
+    },
+    {
+      "t": "2026-12-08T12:52:04Z",
+      "text": "[IMPORTANT: Background process proc_7c81e362a2fd completed normally (exit code…"
     }
   ],
   "tools": {
-    "terminal": 4,
-    "clarify": 1,
-    "tool_search": 1,
-    "manage_connections": 1
+    "terminal": 23,
+    "patch": 11,
+    "write_file": 8,
+    "read_file": 6,
+    "skill_manage": 5,
+    "skill_view": 4,
+    "process_manage": 2
   }
 }
