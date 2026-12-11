@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "id": "998cdd288bc8",
+  "agent": "hermes",
+  "host": "wsl-hermes",
+  "status": "active",
+  "private": false,
+  "started_at": "2026-12-11T13:06:34Z",
+  "ended_at": null,
+  "duration_sec": null,
+  "end_reason": null,
+  "usage": {
+    "input": 0,
+    "output": 0,
+    "cache_write": 0,
+    "cache_read": 0,
+    "total": 0
+  },
+  "usage_by_day": {},
+  "models": [],
+  "entry": "tui",
+  "platforms": [],
+  "user_kind": "owner",
+  "other_users": 0,
+  "user_tags": [],
+  "client_version": "1.3.0",
+  "project": "hermes",
+  "folder": "~/miniconda3/envs/hermes/hermes",
+  "title": null,
+  "flow": [],
+  "tools": {}
+}
