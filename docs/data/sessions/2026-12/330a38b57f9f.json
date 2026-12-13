@@ -3,30 +3,52 @@
   "id": "330a38b57f9f",
   "agent": "hermes",
   "host": "wsl-hermes",
-  "status": "active",
+  "status": "ended",
   "private": false,
   "started_at": "2026-12-13T08:57:44Z",
-  "ended_at": null,
-  "duration_sec": null,
-  "end_reason": null,
+  "ended_at": "2026-12-13T09:35:49Z",
+  "duration_sec": 2285,
+  "end_reason": "ws_orphan_reap",
   "usage": {
-    "input": 0,
-    "output": 0,
+    "input": 123923,
+    "output": 734,
     "cache_write": 0,
-    "cache_read": 0,
-    "total": 0
+    "cache_read": 325248,
+    "total": 449905
   },
-  "usage_by_day": {},
-  "models": [],
+  "usage_by_day": {
+    "2026-12-13": {
+      "input": 123923,
+      "output": 734,
+      "cache_write": 0,
+      "cache_read": 325248,
+      "total": 449905
+    }
+  },
+  "models": [
+    "gpt-6.2-sol"
+  ],
   "entry": "tui",
-  "platforms": [],
+  "platforms": [
+    "tui"
+  ],
   "user_kind": "owner",
   "other_users": 0,
   "user_tags": [],
   "client_version": "1.3.0",
   "project": "hermes",
   "folder": "~/miniconda3/envs/hermes/hermes",
-  "title": null,
-  "flow": [],
-  "tools": {}
+  "title": "~/data/san/resume 안에다가 (표준)경력_기술서_개발라고 파일 넣어놨는데 해당 양식으로 맞춰서 내 이력서…",
+  "flow": [
+    {
+      "t": "2026-12-13T08:57:45Z",
+      "text": "~/data/san/resume 안에다가 (표준)경력_기술서_개발라고 파일 넣어놨는데 해당 양식으로 맞춰서 내 이력서…"
+    }
+  ],
+  "tools": {
+    "skill_view": 4,
+    "terminal": 3,
+    "read_file": 2,
+    "search_files": 1
+  }
 }
