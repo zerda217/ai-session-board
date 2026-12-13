@@ -3,30 +3,53 @@
   "id": "9bb42060fb3f",
   "agent": "hermes",
   "host": "wsl-hermes",
-  "status": "active",
+  "status": "ended",
   "private": false,
   "started_at": "2026-12-13T08:22:02Z",
-  "ended_at": null,
-  "duration_sec": null,
-  "end_reason": null,
+  "ended_at": "2026-12-13T08:47:42Z",
+  "duration_sec": 1540,
+  "end_reason": "ws_orphan_reap",
   "usage": {
-    "input": 0,
-    "output": 0,
+    "input": 472127,
+    "output": 5133,
     "cache_write": 0,
-    "cache_read": 0,
-    "total": 0
+    "cache_read": 3772544,
+    "total": 4249804
   },
-  "usage_by_day": {},
-  "models": [],
+  "usage_by_day": {
+    "2026-12-13": {
+      "input": 472127,
+      "output": 5133,
+      "cache_write": 0,
+      "cache_read": 3772544,
+      "total": 4249804
+    }
+  },
+  "models": [
+    "gpt-6.2-sol"
+  ],
   "entry": "tui",
-  "platforms": [],
+  "platforms": [
+    "tui"
+  ],
   "user_kind": "owner",
   "other_users": 0,
   "user_tags": [],
   "client_version": "1.3.0",
   "project": "hermes",
   "folder": "~/miniconda3/envs/hermes/hermes",
-  "title": null,
-  "flow": [],
-  "tools": {}
+  "title": "untitled session 이라고 되어있는걸 세션 리스트에서 다 삭제하고 싶어 명령어를 알려주고 삭제해줘",
+  "flow": [
+    {
+      "t": "2026-12-13T08:22:03Z",
+      "text": "untitled session 이라고 되어있는걸 세션 리스트에서 다 삭제하고 싶어 명령어를 알려주고 삭제해줘"
+    }
+  ],
+  "tools": {
+    "terminal": 9,
+    "search_files": 8,
+    "skill_view": 6,
+    "skill_manage": 2,
+    "read_file": 1
+  }
 }
