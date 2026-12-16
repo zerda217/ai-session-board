@@ -12,6 +12,7 @@ permissions:
   contents: read
   pages: write
   id-token: write
+  actions: read # 예약 작업 실행 결과 조회
 
 concurrency:
   group: pages
@@ -34,6 +35,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Fetch scheduled workflows
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python scripts/fetch_actions.py || true
       - name: Build index
         run: python scripts/build_index.py --demo
       - uses: actions/configure-pages@v5

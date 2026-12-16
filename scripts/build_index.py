@@ -152,6 +152,86 @@ def build(sessions: list[dict], now: dt.datetime) -> dict:
     }
 
 
+def _cron_field(spec: str, lo: int, hi: int) -> set[int]:
+    vals: set[int] = set()
+    for part in spec.split(","):
+        step = 1
+        if "/" in part:
+            part, st = part.split("/", 1)
+            step = int(st)
+        if part in ("*", ""):
+            a, b = lo, hi
+        elif "-" in part:
+            a, b = (int(x) for x in part.split("-", 1))
+        else:
+            a = b = int(part)
+            if step != 1:
+                b = hi
+        vals.update(range(a, b + 1, step))
+    return vals
+
+
+def cron_next(expr: str, after: dt.datetime) -> dt.datetime | None:
+    """표준 5필드 cron 식의 다음 실행 시각 (UTC). 8일 안에 없으면 None."""
+    try:
+        mi, ho, dom, mon, dow = expr.split()
+        M, H = _cron_field(mi, 0, 59), _cron_field(ho, 0, 23)
+        D, MO = _cron_field(dom, 1, 31), _cron_field(mon, 1, 12)
+        W = {d % 7 for d in _cron_field(dow, 0, 7)}
+    except (ValueError, IndexError):
+        return None
+    t = after.astimezone(dt.timezone.utc).replace(second=0, microsecond=0) + dt.timedelta(minutes=1)
+    dom_any, dow_any = dom == "*", dow == "*"
+    for _ in range(8 * 24 * 60):
+        if t.minute in M and t.hour in H and t.month in MO:
+            d_ok, w_ok = t.day in D, ((t.weekday() + 1) % 7) in W
+            if (d_ok and w_ok) if (dom_any or dow_any) else (d_ok or w_ok):
+                return t
+        t += dt.timedelta(minutes=1)
+    return None
+
+
+def iso(d: dt.datetime | None) -> str | None:
+    return d.astimezone(dt.timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z") if d else None
+
+
+def load_jobs(root: Path, data_dir: Path, now: dt.datetime) -> list[dict]:
+    """Hermes 예약 작업(docs/data/jobs/*.json)과 GitHub Actions 예약 작업(docs/data/actions.json)을 합친다."""
+    jobs: list[dict] = []
+    for f in sorted((data_dir.parent / "jobs").glob("*.json")):
+        try:
+            doc = json.loads(f.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        for j in doc.get("jobs") or []:
+            jobs.append(dict(j, source="hermes", host=doc.get("host"), synced_at=doc.get("synced_at")))
+    af = root / "docs" / "data" / "actions.json"
+    if af.exists():
+        try:
+            for j in json.loads(af.read_text(encoding="utf-8")).get("jobs") or []:
+                nxt = [cron_next(c, now) for c in j.get("crons") or []]
+                nxt = [n for n in nxt if n]
+                jobs.append(dict(j, schedule=" / ".join(j.get("crons") or []), next_run_at=iso(min(nxt)) if nxt else None))
+        except Exception:
+            pass
+    for j in jobs:
+        nxt = parse_ts(j.get("next_run_at"))
+        status = str(j.get("last_status") or "").lower()
+        if not j.get("enabled", True):
+            j["health"] = "paused"
+        elif nxt and now - nxt > dt.timedelta(minutes=15):
+            j["health"] = "overdue"  # 예정 시각이 지났는데 실행되지 않음 (Hermes gateway 꺼짐 등)
+        elif status in ("failure", "failed", "error", "timed_out", "cancelled") or (j.get("failure_streak") or 0) > 0:
+            j["health"] = "failed"
+        elif status:
+            j["health"] = "ok"
+        else:
+            j["health"] = "waiting"
+    order = {"overdue": 0, "failed": 1, "ok": 2, "waiting": 3, "paused": 4}
+    jobs.sort(key=lambda j: (order.get(j["health"], 9), j.get("next_run_at") or "9"))
+    return jobs
+
+
 def load_sessions(data_dir: Path) -> list[dict]:
     out = []
     for f in sorted(data_dir.rglob("*.json")):
@@ -244,6 +324,20 @@ def demo_sessions(now: dt.datetime) -> list[dict]:
     return out
 
 
+def demo_jobs(now: dt.datetime) -> list[dict]:
+    h = lambda m: iso(now + dt.timedelta(minutes=m))  # noqa: E731
+    return [
+        {"source": "hermes", "host": "debian-server", "name": "[HANA] ai-session-board 이슈 처리", "schedule": "every 1h",
+         "enabled": True, "health": "ok", "next_run_at": h(23), "last_run_at": h(-37), "last_status": "ok", "deliver": "telegram"},
+        {"source": "hermes", "host": "debian-server", "name": "[HANA] 숏츠 대본 생성", "schedule": "daily at 7am",
+         "enabled": True, "health": "overdue", "next_run_at": h(-130), "last_run_at": h(-1570), "last_status": "ok", "deliver": "telegram"},
+        {"source": "actions", "host": "GitHub Actions", "name": "[HANA] 빈 세션 정리", "schedule": "0 19 * * *",
+         "enabled": True, "health": "ok", "next_run_at": iso(cron_next("0 19 * * *", now)), "last_run_at": h(-600), "last_status": "success"},
+        {"source": "actions", "host": "GitHub Actions", "name": "Build & Deploy Dashboard", "schedule": "17 * * * *",
+         "enabled": True, "health": "ok", "next_run_at": iso(cron_next("17 * * * *", now)), "last_run_at": h(-20), "last_status": "success"},
+    ]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--data-dir", default=cfg("ASB_DATA_DIR", "docs/data/sessions"))
@@ -255,6 +349,7 @@ def main():
     data_dir = ROOT / a.data_dir
     sessions = load_sessions(data_dir) if data_dir.exists() else []
     idx = build(sessions, now)
+    idx["jobs"] = load_jobs(ROOT, data_dir, now)
     out = ROOT / a.out
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(idx, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
@@ -263,6 +358,7 @@ def main():
     if a.demo:
         demo = build(demo_sessions(now), now)
         demo["demo"] = True
+        demo["jobs"] = demo_jobs(now)
         (out.parent / "demo.json").write_text(json.dumps(demo, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
         print(f"demo.json: sessions={demo['totals']['sessions']}")
 

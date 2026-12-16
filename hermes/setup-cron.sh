@@ -6,6 +6,8 @@
 #   bash hermes/setup-cron.sh --dry-run   # 실행할 명령만 출력
 #   bash hermes/setup-cron.sh --recreate  # 기존 cron 을 지우고 다시 등록 (설정 변경 시)
 #   bash hermes/setup-cron.sh --uninstall # cron 과 스킬 제거 (작업 폴더는 남김)
+#   bash hermes/setup-cron.sh --service   # gateway 상시 실행 등록 (WSL: Windows 로그온 시 자동 시작)
+#   bash hermes/setup-cron.sh --status    # gateway·cron 상태 점검
 #
 # 설정은 레포 루트의 .env 에서 읽는다 (ASB_CRON_*, ASB_ISSUE_*, ASB_WORKER_*).
 # cron 작업 이름은 "<ASB_CRON_PREFIX> ai-session-board 이슈 처리" 이며, 접두어 기본값은 [HANA].
@@ -59,6 +61,60 @@ fail() { say "✗ $*"; exit 1; }
 command -v hermes >/dev/null || fail "hermes 명령을 찾을 수 없습니다."
 
 job_exists() { hermes cron list 2>/dev/null | grep -Fq "$JOB_NAME"; }
+gateway_running() { pgrep -u "$(id -u)" -f "hermes[^ ]* gateway( |$)" >/dev/null 2>&1; }
+is_wsl() { grep -qi microsoft /proc/version 2>/dev/null; }
+
+check_status() {
+  say "▶ 상태 점검"
+  if gateway_running; then say "✓ Hermes gateway 실행 중"; else
+    say "✗ Hermes gateway 가 꺼져 있습니다 → cron 이 실행되지 않습니다"
+    say "  해결: bash hermes/setup-cron.sh --service"
+  fi
+  job_exists && say "✓ cron 등록됨: $JOB_NAME" || say "✗ cron 미등록: $JOB_NAME → bash hermes/setup-cron.sh"
+  say ""
+  hermes cron status 2>/dev/null | sed 's/^/  /' | head -20 || true
+}
+
+install_service() {
+  BIN_DIR="${ASB_HOME:-$HOME/.ai-session-board}"; BIN_DIR="${BIN_DIR/#\~/$HOME}/bin"
+  run mkdir -p "$BIN_DIR"
+  run cp "$ROOT/hermes/run-gateway.sh" "$BIN_DIR/run-gateway.sh"
+  run chmod +x "$BIN_DIR/run-gateway.sh"
+  if is_wsl; then
+    DISTRO="${WSL_DISTRO_NAME:-Ubuntu}"
+    TASK="${PREFIX} Hermes gateway 유지 (WSL)"
+    say "▶ WSL 감지: Windows 작업 스케줄러에 '$TASK' 를 등록합니다"
+    say "  Windows 로그온 시 숨김 창으로 $BIN_DIR/run-gateway.sh 를 실행해 gateway 를 켜 두고 WSL 이 꺼지지 않게 합니다."
+    command -v powershell.exe >/dev/null || fail "powershell.exe 를 찾을 수 없습니다 (WSL interop 확인)."
+    WIN_TMP="$(wslpath "$(powershell.exe -NoProfile -Command '[IO.Path]::GetTempPath()' | tr -d '\r')")"
+    PS1="$WIN_TMP/asb-register-gateway.ps1"
+    { printf '\xEF\xBB\xBF'; cat <<PS
+\$name = '$TASK'
+\$arg = '--headless wsl.exe -d "$DISTRO" -u $(id -un) -- bash $BIN_DIR/run-gateway.sh'
+\$action = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument \$arg
+\$trigger = New-ScheduledTaskTrigger -AtLogOn -User \$env:USERNAME
+\$settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
+Register-ScheduledTask -TaskName \$name -Action \$action -Trigger \$trigger -Settings \$settings -Description 'ai-session-board: Hermes cron 을 위한 gateway 상시 실행' -Force | Out-Null
+Start-ScheduledTask -TaskName \$name
+Write-Output "registered: \$name"
+PS
+    } > "$PS1"
+    if [ "$DRY" = 1 ]; then say "  (dry-run) 생성될 스크립트: $PS1"; cat "$PS1" | sed 's/^/    /'; return; fi
+    read -r -p "  Windows 작업 스케줄러에 등록할까요? [y/N] " yn
+    [ "${yn:-N}" = "y" ] || [ "${yn:-N}" = "Y" ] || { say "  취소했습니다. 직접 실행: powershell.exe -ExecutionPolicy Bypass -File \"$(wslpath -w "$PS1")\""; return; }
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(wslpath -w "$PS1")"
+    say "  제거: powershell.exe -Command \"Unregister-ScheduledTask -TaskName '$TASK' -Confirm:\\\$false\""
+  else
+    say "▶ Linux: hermes gateway install 로 사용자 서비스를 등록합니다"
+    run hermes gateway install
+    say "  로그인하지 않아도 돌게 하려면: sudo loginctl enable-linger $(id -un)"
+  fi
+  sleep 3
+  check_status
+}
+
+if [ "$MODE" = "--status" ]; then check_status; exit 0; fi
+if [ "$MODE" = "--service" ]; then install_service; exit 0; fi
 
 if [ "$MODE" = "--uninstall" ]; then
   job_exists && run hermes cron remove "$JOB_NAME" || say "• cron 작업 없음: $JOB_NAME"
@@ -120,7 +176,9 @@ args=(cron create "$SCHEDULE" "$PROMPT" --name "$JOB_NAME" --skill asb-issue-wor
 run hermes "${args[@]}"
 say "✓ cron 등록: $JOB_NAME ($SCHEDULE)"
 say ""
+say ""
+check_status
 say "다음 단계"
-say "  1. gateway 가 켜져 있어야 cron 이 실행됩니다:  hermes gateway status"
+say "  1. gateway 상시 실행 (한 번만):  bash hermes/setup-cron.sh --service"
 say "  2. 바로 한 번 실행해 보기:  hermes cron run \"$JOB_NAME\""
 say "  3. 실행 기록:  hermes cron runs   /   일시정지:  hermes cron pause \"$JOB_NAME\""

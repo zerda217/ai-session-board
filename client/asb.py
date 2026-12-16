@@ -40,7 +40,7 @@ import urllib.request
 import uuid
 from pathlib import Path
 
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 SCHEMA = 1
 SCRIPT_PATH = Path(__file__).resolve()
 
@@ -649,6 +649,13 @@ def fmt_num(n: int) -> str:
 
 def process_event(ev: dict) -> None:
     kind = ev["event"]
+    if kind == "jobs":
+        doc = {"schema": 1, "source": "hermes", "host": host_label(), "synced_at": ev["at"],
+               "jobs": ev.get("jobs") or [], "client_version": VERSION}
+        gh_put_file(jobs_path(), doc, f"🗓 예약 작업 갱신 · {host_label()} · {len(doc['jobs'])}개")
+        (home_dir() / "state" / "jobs.sig").write_text(ev.get("sig", ""), encoding="utf-8")
+        log(f"jobs committed ({len(doc['jobs'])})")
+        return
     agent = ev.get("agent", "claude-code")
     pid = public_id(agent, ev["session_id"])
     st = load_state(pid)
@@ -817,6 +824,7 @@ def flush(quiet: bool = False) -> int:
 
 HERMES_EVENTS = [
     "on_session_start",
+    "on_session_end",  # 대화 턴마다 실행됨. 예약 작업(cron) 세션의 종료 판정에만 사용
     "on_session_finalize",
     "on_session_reset",
     "pre_llm_call",
@@ -1005,6 +1013,110 @@ def debug_payload(data: dict) -> None:
         pass
 
 
+# --- Hermes 예약 작업(cron) 목록 → 대시보드 ---
+
+
+def _first(d: dict, *keys):
+    for k in keys:
+        if isinstance(d, dict) and d.get(k) not in (None, ""):
+            return d[k]
+    return None
+
+
+def _schedule_text(sch) -> str:
+    if isinstance(sch, str):
+        return sch
+    if isinstance(sch, dict):
+        v = _first(sch, "display", "expr", "expression", "cron", "text", "raw", "value")
+        if v:
+            return str(v)
+        if sch.get("minutes"):
+            return f"every {sch['minutes']}m"
+        return " ".join(f"{k}={v}" for k, v in sch.items() if not isinstance(v, (dict, list)))[:60]
+    return str(sch or "")
+
+
+def read_hermes_jobs(home: Path | None = None) -> list[dict] | None:
+    """~/.hermes/cron/jobs.json 을 읽어 공개용 요약으로 바꾼다. 프롬프트·전달 대상 ID 는 제외한다."""
+    f = (home or hermes_home()) / "cron" / "jobs.json"
+    if not f.exists():
+        return None
+    try:
+        raw = json.loads(f.read_text(encoding="utf-8") or "[]")
+    except (json.JSONDecodeError, OSError):
+        return None
+    if isinstance(raw, dict):
+        raw = raw.get("jobs") if isinstance(raw.get("jobs"), (list, dict)) else list(raw.values())
+    if isinstance(raw, dict):
+        raw = [dict(v, id=k) if isinstance(v, dict) else v for k, v in raw.items()]
+    jobs = []
+    for j in raw or []:
+        if not isinstance(j, dict):
+            continue
+        state = str(_first(j, "state", "status") or "")
+        enabled = j.get("enabled")
+        if enabled is None:
+            enabled = state.lower() not in ("paused", "disabled", "completed", "done")
+        deliver = _first(j, "deliver", "delivery")
+        if isinstance(deliver, (dict, list)):
+            deliver = _first(deliver, "platform", "target") if isinstance(deliver, dict) else ",".join(map(str, deliver))
+        err = _first(j, "last_fire_error", "last_error", "last_delivery_error")
+        jobs.append({
+            "id": hashlib.sha256(str(_first(j, "id", "job_id", "name") or "").encode()).hexdigest()[:8],
+            "name": redact(str(_first(j, "name", "title") or "이름 없는 작업"))[:80],
+            "schedule": redact(_schedule_text(j.get("schedule")))[:60],
+            "timezone": _first(j, "timezone", "tz"),
+            "enabled": bool(enabled),
+            "state": state or ("active" if enabled else "paused"),
+            "next_run_at": _first(j, "next_run_at", "next_run"),
+            "last_run_at": _first(j, "last_run_at", "last_run", "last_fired_at"),
+            "last_status": _first(j, "last_status", "last_result"),
+            "failure_streak": j.get("failure_streak") or 0,
+            "last_error": redact(str(err))[:120] if err else None,
+            "deliver": str(deliver).split(":")[0] if deliver else None,  # telegram:12345 → telegram
+        })
+    return jobs
+
+
+def jobs_path() -> str:
+    data_dir = cfg("ASB_DATA_DIR", "docs/data/sessions").strip("/")
+    base = data_dir.rsplit("/", 1)[0] if "/" in data_dir else "docs/data"
+    safe = re.sub(r"[^A-Za-z0-9._-]+", "-", host_label()) or "host"
+    return f"{base}/jobs/{safe}.json"
+
+
+def maybe_enqueue_jobs(force: bool = False) -> bool:
+    """예약 작업 목록이 마지막 전송 이후 바뀌었을 때만 전송 대기열에 넣는다 (불필요한 커밋 방지)."""
+    if not cfg_bool("ASB_SHOW_JOBS", True):
+        return False
+    jobs = read_hermes_jobs()
+    if jobs is None:
+        return False
+    # next_run_at 처럼 매번 바뀌는 값 때문에 커밋이 늘지 않도록, 구성과 결과 위주로 비교
+    sig_src = [{k: j[k] for k in ("id", "name", "schedule", "enabled", "state", "last_status", "failure_streak", "last_run_at")}
+               for j in jobs]
+    sig = hashlib.sha256(json.dumps(sig_src, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+    marker = home_dir() / "state" / "jobs.sig"
+    if not force and marker.exists() and marker.read_text(encoding="utf-8").strip() == sig:
+        return False
+    enqueue({"event": "jobs", "agent": "hermes", "session_id": "jobs", "jobs": jobs, "sig": sig, "at": now_iso()})
+    return True
+
+
+def cmd_jobs(a) -> int:
+    jobs = read_hermes_jobs()
+    if jobs is None:
+        print(f"Hermes 예약 작업 파일이 없습니다: {hermes_home() / 'cron' / 'jobs.json'}")
+        return 1
+    for j in jobs:
+        mark = "●" if j["enabled"] else "⏸"
+        print(f"{mark} {j['name']}  [{j['schedule']}]  다음 {j['next_run_at'] or '-'}  마지막 {j['last_status'] or '-'}")
+    if a.sync:
+        maybe_enqueue_jobs(force=True)
+        return flush(quiet=False)
+    return 0
+
+
 def cmd_hermes_hook(_a) -> int:
     """Hermes shell hook 진입점. 출력 없이 빠르게 끝나야 한다 (실패해도 Hermes 는 계속 진행)."""
     try:
@@ -1037,6 +1149,12 @@ def cmd_hermes_hook(_a) -> int:
             reason = "interrupted" if _hermes_get(data, extra, "interrupted") else (_hermes_get(data, extra, "reason") or "finalize")
             enqueue({"event": "end", "session_id": str(sid), "reason": str(reason), **base})
             queued = True
+        elif name == "on_session_end" and sid:
+            # cron 은 실행 1회가 세션 1개라서 finalize 가 오지 않을 수 있다 → 턴 종료를 세션 종료로 본다
+            st = load_state(public_id("hermes", str(sid))) or {}
+            if base["entry"] == "cron" or st.get("entry") == "cron":
+                enqueue({"event": "end", "session_id": str(sid), "reason": "cron-done", **base})
+                queued = True
         elif name == "on_session_reset":
             old, new = _hermes_get(data, extra, "old_session_id"), _hermes_get(data, extra, "new_session_id")
             if old:
@@ -1065,6 +1183,7 @@ def cmd_hermes_hook(_a) -> int:
                 tool = _hermes_get(data, extra, "tool_name") or "tool"
                 append_event(pid, {"kind": "tool", "name": str(tool)})
         if queued:
+            maybe_enqueue_jobs()  # 예약 작업 목록이 바뀌었으면 함께 전송
             spawn_flush()
     except Exception as e:  # noqa: BLE001
         log(f"hermes-hook error: {e!r}")
@@ -1539,6 +1658,9 @@ def main(argv=None) -> int:
         p.add_argument("--hermes-home", help="Hermes 설정 폴더 (기본: $HERMES_HOME 또는 ~/.hermes)")
         p.add_argument("--no-approve", action="store_true", help="Hermes 승인 목록을 수정하지 않음 (첫 실행 시 직접 승인)")
         p.set_defaults(fn=fn)
+    p = sub.add_parser("jobs", help="Hermes 예약 작업 목록 (--sync: 대시보드로 전송)")
+    p.add_argument("--sync", action="store_true")
+    p.set_defaults(fn=cmd_jobs)
     sub.add_parser("doctor", help="설정 점검").set_defaults(fn=cmd_doctor)
     p = sub.add_parser("status", help="로컬 상태 확인")
     p.add_argument("--senders", action="store_true", help="Hermes 발신자 목록 (ASB_OWNER_IDS 설정용)")
