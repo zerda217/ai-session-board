@@ -53,6 +53,8 @@ sequenceDiagram
 | `client/asb.py` | 각 기기 | `.env` 로딩, hook 처리, 대기열과 잠금, 비공개 판정, transcript 파싱, 마스킹, GitHub 커밋, hook 설치, 점검 |
 | `scripts/build_index.py` | GitHub Actions / 로컬 | 세션 파일 집계 → `index.json`, 오래된 active를 `stale`로 처리, 예시 데이터 `demo.json` 생성 |
 | `.github/workflows/pages.yml` | GitHub Actions | push마다, 그리고 매시간 빌드 후 Pages 배포 |
+| `scripts/fetch_actions.py` | GitHub Actions | 이 레포 워크플로의 예약(schedule)과 최근 실행 결과 → `actions.json` (배포물에만) |
+| `hermes/run-gateway.sh` | Hermes 기기 | gateway 상시 실행·재시작 (WSL은 Windows 작업 스케줄러가 로그온 시 실행) |
 | `scripts/cleanup_sessions.py` + `.github/workflows/cleanup.yml` | GitHub Actions | **[HANA] 빈 세션 정리**: 매일 04:00(KST) 토큰 0·내용 없는 종료 세션 삭제 후 재배포 |
 | `docs/index.html` | 브라우저 | 의존성 없는 단일 파일 대시보드. 1분마다 새로고침, 라이트·다크 모드, 모바일 대응 |
 
@@ -121,6 +123,18 @@ Hermes의 `on_session_end`는 대화 턴마다 실행되어 세션 종료가 아
 }
 ```
 
+### 예약 작업 파일 `docs/data/jobs/<환경>.json`
+
+Hermes cron 목록의 공개용 요약입니다. 목록이나 결과가 바뀌었을 때만 커밋합니다.
+```jsonc
+{"source": "hermes", "host": "wsl-hermes", "synced_at": "…",
+ "jobs": [{"id": "1a2b3c4d",          // 원본 job id 의 해시
+           "name": "[HANA] ai-session-board 이슈 처리", "schedule": "every 1h",
+           "enabled": true, "state": "active", "next_run_at": "…", "last_run_at": "…",
+           "last_status": "ok", "failure_streak": 0, "last_error": null,
+           "deliver": "telegram"}]}  // 채널 이름만, 대상 ID 제외
+```
+
 ### 집계 파일 `index.json` (배포 결과물에만 존재)
 
 | 키 | 내용 |
@@ -130,6 +144,7 @@ Hermes의 `on_session_end`는 대화 턴마다 실행되어 세션 종료가 아
 | `projects` | `{프로젝트: {daily: {날짜: {sessions, total}}, usage, last_active}}`. 비공개는 `__private__`로 묶음 |
 | `sessions` | 최근 `ASB_INDEX_DAYS`일 세션 목록 (최대 500개) |
 | `hosts`, `agents`, `totals` | 필터와 요약용 |
+| `jobs` | Hermes·GitHub Actions 예약 작업 + `health`(ok/waiting/failed/overdue/paused) |
 
 "오늘"과 "최근 7일"은 브라우저에서 `site.timezone` 기준으로 계산합니다. 그래서 빌드 후 날짜가 바뀌어도 정확합니다.
 

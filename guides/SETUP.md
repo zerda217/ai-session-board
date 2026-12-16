@@ -229,13 +229,16 @@ hermes hooks list                         # 등록 확인
 | Hermes 이벤트 | 하는 일 | 커밋 |
 |---|---|---|
 | `on_session_start` | 세션 시작 기록 (진행 중 표시) | ✅ |
+| `on_session_end` | 대화 턴 종료. **예약 작업(cron) 세션일 때만** 종료로 기록 | ✅ (cron만) |
 | `pre_llm_call` | 사용자 메시지를 작업 흐름에 추가 | 로컬만 |
 | `post_api_request` | API 응답의 토큰 사용량(`usage`)과 모델 누적 | 로컬만 |
 | `post_tool_call` | 도구 사용 횟수 누적 | 로컬만 |
 | `on_session_finalize` | 누적한 흐름·토큰·도구를 담아 종료 기록 | ✅ |
 | `on_session_reset` | `/new`·`/reset` 때 이전 세션 종료 + 새 세션 시작 | ✅ |
 
-`on_session_end`는 대화 턴마다 실행되는 이벤트라 쓰지 않습니다. 커밋은 세션 시작과 종료에만 생깁니다.
+`on_session_end`는 대화 턴마다 실행되는 이벤트라 일반 세션에서는 무시합니다. cron은 실행 한 번이 세션 하나여서 이 이벤트로 종료를 기록합니다. 커밋은 세션 시작과 종료에만 생깁니다.
+
+> v1.4.0으로 업데이트한 뒤에는 `install --hermes`를 **다시 실행**해야 `on_session_end`가 등록됩니다.
 
 토큰 사용량은 Anthropic 형식(`input_tokens`, `cache_read_input_tokens` 등)과 OpenAI·OpenRouter 형식(`prompt_tokens`, `completion_tokens`, `cached_tokens`)을 모두 인식합니다. 로컬 모델처럼 provider가 `usage`를 주지 않으면 0으로 기록됩니다.
 
@@ -301,7 +304,22 @@ python3 client/asb.py doctor
 
 포크한 레포를 원본의 최신 코드로 맞추려면 GitHub 레포 페이지의 **Sync fork**를 씁니다.
 
-## 9. 빈 세션 자동 정리
+## 9. 예약 작업 패널
+
+대시보드의 **예약 작업** 패널은 두 종류의 예약 실행을 한곳에 보여 줍니다.
+
+| 출처 | 수집 방법 | 표시 |
+|---|---|---|
+| Hermes cron | `~/.hermes/cron/jobs.json`을 읽어 `docs/data/jobs/<환경>.json`으로 전송. 목록이나 실행 결과가 **바뀌었을 때만** Hermes 세션 시작·종료와 함께 커밋 | 이름, 주기, 알림 채널, 다음·마지막 실행, 오류 |
+| GitHub Actions | 배포 때마다 이 레포 워크플로의 `schedule`과 최근 실행 결과를 조회 (커밋 없음) | 이름, 주기(한국 시간), 다음·마지막 실행 |
+
+상태 표시: ✓ 정상 / ◷ 대기 / ✕ 실패 / ⚠ 지연(예정 시각이 15분 넘게 지났는데 실행 안 됨) / ⏸ 일시정지
+
+- 프롬프트 본문, 작업 원본 ID, 알림 대상 ID(텔레그램 채팅 번호 등)는 올라가지 않습니다.
+- 바로 반영: `python3 client/asb.py jobs --sync`
+- 끄기: `.env`에 `ASB_SHOW_JOBS=false`
+
+## 10. 빈 세션 자동 정리
 
 GitHub Actions 작업 **`[HANA] 빈 세션 정리`**가 매일 새벽 4시(한국 시간)에 실행됩니다. 토큰 사용량이 0이고 제목, 작업 흐름, 도구 기록이 모두 없는 종료 세션을 삭제하고 대시보드를 다시 배포합니다.
 
@@ -310,7 +328,7 @@ GitHub Actions 작업 **`[HANA] 빈 세션 정리`**가 매일 새벽 4시(한�
 - 로컬에서 미리 보기: `python3 scripts/cleanup_sessions.py` (삭제하려면 `--apply`)
 - 삭제된 파일도 git 기록에는 남습니다.
 
-## 10. 자주 묻는 질문
+## 11. 자주 묻는 질문
 
 **Q. 진행 중 세션의 토큰이 "–"로 나와요.**
 시작과 종료에만 커밋하기 때문입니다. 종료 커밋에서 transcript를 읽어 일자별로 집계합니다.

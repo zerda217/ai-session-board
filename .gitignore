@@ -6,6 +6,7 @@
 # 빌드 결과 (GitHub Actions 가 배포할 때 생성)
 docs/data/index.json
 docs/data/demo.json
+docs/data/actions.json
 
 __pycache__/
 *.pyc
