@@ -1,0 +1,93 @@
+{
+  "schema": 1,
+  "source": "hermes",
+  "host": "wsl-hermes",
+  "synced_at": "2026-12-17T13:29:43Z",
+  "jobs": [
+    {
+      "id": "a4bf5976",
+      "name": "job_scraper.py",
+      "schedule": "30 16 * * *",
+      "timezone": null,
+      "enabled": true,
+      "state": "scheduled",
+      "next_run_at": "2026-12-18T16:30:00+09:00",
+      "last_run_at": "2026-12-17T16:30:13.332664+09:00",
+      "last_status": "error",
+      "failure_streak": 19,
+      "last_error": "Script exited with code 1\nstderr:\n[redacted].py:57: RuntimeWarning: coroutine 'Bot.send_message' was never awaited\n  bot",
+      "deliver": "local"
+    },
+    {
+      "id": "b402e54d",
+      "name": "[HANA]tbc-render",
+      "schedule": "0 12 * * *",
+      "timezone": "Asia/Seoul",
+      "enabled": true,
+      "state": "scheduled",
+      "next_run_at": "2026-12-18T12:00:00+09:00",
+      "last_run_at": "2026-12-17T12:07:06.297403+09:00",
+      "last_status": "ok",
+      "failure_streak": 0,
+      "last_error": null,
+      "deliver": "telegram"
+    },
+    {
+      "id": "c0f6f1ae",
+      "name": "[HANA]tbc-publish",
+      "schedule": "30 7 * * *",
+      "timezone": "America/New_York",
+      "enabled": true,
+      "state": "scheduled",
+      "next_run_at": "2026-12-18T07:30:00-05:00",
+      "last_run_at": "2026-12-17T22:00:37.801757+09:00",
+      "last_status": "ok",
+      "failure_streak": 0,
+      "last_error": null,
+      "deliver": "telegram"
+    },
+    {
+      "id": "9d0ff77f",
+      "name": "commute-1730",
+      "schedule": "30 17 * * 1-5",
+      "timezone": "Asia/Seoul",
+      "enabled": true,
+      "state": "scheduled",
+      "next_run_at": "2026-12-18T17:30:00+09:00",
+      "last_run_at": "2026-12-17T17:30:24.315869+09:00",
+      "last_status": "ok",
+      "failure_streak": 0,
+      "last_error": null,
+      "deliver": "local"
+    },
+    {
+      "id": "e01b8ae0",
+      "name": "commute-0700",
+      "schedule": "0 7 * * 1-5",
+      "timezone": "Asia/Seoul",
+      "enabled": true,
+      "state": "scheduled",
+      "next_run_at": "2026-12-18T07:00:00+09:00",
+      "last_run_at": "2026-12-17T07:00:24.762216+09:00",
+      "last_status": "ok",
+      "failure_streak": 0,
+      "last_error": null,
+      "deliver": "local"
+    },
+    {
+      "id": "00280450",
+      "name": "ai-session-board 이슈 체크",
+      "schedule": "every 60m",
+      "timezone": "Asia/Seoul",
+      "enabled": true,
+      "state": "scheduled",
+      "next_run_at": "2026-12-17T22:37:10.140412+09:00",
+      "last_run_at": "2026-12-17T21:37:10.140412+09:00",
+      "last_status": "ok",
+      "failure_streak": 0,
+      "last_error": null,
+      "deliver": "telegram"
+    }
+  ],
+  "client_version": "1.4.0"
+}
