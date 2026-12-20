@@ -2,7 +2,7 @@
   "schema": 1,
   "source": "hermes",
   "host": "wsl-hermes",
-  "synced_at": "2026-12-20T07:25:33Z",
+  "synced_at": "2026-12-20T07:52:40Z",
   "jobs": [
     {
       "id": "a4bf5976",
@@ -11,10 +11,10 @@
       "timezone": null,
       "enabled": true,
       "state": "scheduled",
-      "next_run_at": "2026-12-20T16:30:00+09:00",
-      "last_run_at": "2026-12-19T16:30:13.153726+09:00",
+      "next_run_at": "2026-12-21T16:30:00+09:00",
+      "last_run_at": "2026-12-20T16:30:13.419082+09:00",
       "last_status": "error",
-      "failure_streak": 21,
+      "failure_streak": 22,
       "last_error": "Script exited with code 1\nstderr:\n[redacted].py:57: RuntimeWarning: coroutine 'Bot.send_message' was never awaited\n  bot",
       "deliver": "local"
     },
@@ -81,8 +81,8 @@
       "timezone": "Asia/Seoul",
       "enabled": true,
       "state": "scheduled",
-      "next_run_at": "2026-12-20T16:42:10.152751+09:00",
-      "last_run_at": "2026-12-20T15:42:10.152751+09:00",
+      "next_run_at": "2026-12-20T17:43:10.141503+09:00",
+      "last_run_at": "2026-12-20T16:43:10.141503+09:00",
       "last_status": "ok",
       "failure_streak": 0,
       "last_error": null,
