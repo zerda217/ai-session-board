@@ -3,30 +3,54 @@
   "id": "1121e12c833e",
   "agent": "hermes",
   "host": "wsl-hermes",
-  "status": "active",
+  "status": "ended",
   "private": false,
   "started_at": "2026-12-21T00:25:08Z",
-  "ended_at": null,
-  "duration_sec": null,
-  "end_reason": null,
+  "ended_at": "2026-12-21T01:16:08Z",
+  "duration_sec": 3060,
+  "end_reason": "cli_close",
   "usage": {
-    "input": 0,
-    "output": 0,
+    "input": 213788,
+    "output": 5707,
     "cache_write": 0,
-    "cache_read": 0,
-    "total": 0
+    "cache_read": 684544,
+    "total": 904039
   },
-  "usage_by_day": {},
-  "models": [],
+  "usage_by_day": {
+    "2026-12-21": {
+      "input": 213788,
+      "output": 5707,
+      "cache_write": 0,
+      "cache_read": 684544,
+      "total": 904039
+    }
+  },
+  "models": [
+    "gpt-6.2-sol"
+  ],
   "entry": "cli",
-  "platforms": [],
+  "platforms": [
+    "cli"
+  ],
   "user_kind": "owner",
   "other_users": 0,
   "user_tags": [],
   "client_version": "1.4.0",
   "project": "hermes",
   "folder": "~/miniconda3/envs/hermes/hermes",
-  "title": null,
-  "flow": [],
-  "tools": {}
+  "title": "ㅎㅔㄹㅡㅁㅔㅅㅡ ㄱㅔㅇㅣㅌㅡㅇㅜㅔㅇㅣㄱㅏ ㄲㅓㅈㅕㅇㅣㅆㅇㅓㅅㅓ ㅇㅖㅇㅑㄱㅈㅏㄱㅇㅓㅂ ㄱㅓㄹㅇㅓㄷㅜㄴ ㄱㅓㅅㅇㅣ ㅅㅣㄹㅎㅐㅇㄷㅗㅣㅈㅣ ㅇㅏㄴㅎㄴ…",
+  "flow": [
+    {
+      "t": "2026-12-21T00:25:08Z",
+      "text": "ㅎㅔㄹㅡㅁㅔㅅㅡ ㄱㅔㅇㅣㅌㅡㅇㅜㅔㅇㅣㄱㅏ ㄲㅓㅈㅕㅇㅣㅆㅇㅓㅅㅓ ㅇㅖㅇㅑㄱㅈㅏㄱㅇㅓㅂ ㄱㅓㄹㅇㅓㄷㅜㄴ ㄱㅓㅅㅇㅣ ㅅㅣㄹㅎㅐㅇㄷㅗㅣㅈㅣ ㅇㅏㄴㅎㄴ…"
+    }
+  ],
+  "tools": {
+    "terminal": 13,
+    "skill_view": 7,
+    "write_file": 1,
+    "search_files": 1,
+    "read_file": 1,
+    "skill_manage": 1
+  }
 }
