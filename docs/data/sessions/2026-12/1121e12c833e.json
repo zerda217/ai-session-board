@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "id": "1121e12c833e",
+  "agent": "hermes",
+  "host": "wsl-hermes",
+  "status": "active",
+  "private": false,
+  "started_at": "2026-12-21T00:25:08Z",
+  "ended_at": null,
+  "duration_sec": null,
+  "end_reason": null,
+  "usage": {
+    "input": 0,
+    "output": 0,
+    "cache_write": 0,
+    "cache_read": 0,
+    "total": 0
+  },
+  "usage_by_day": {},
+  "models": [],
+  "entry": "cli",
+  "platforms": [],
+  "user_kind": "owner",
+  "other_users": 0,
+  "user_tags": [],
+  "client_version": "1.4.0",
+  "project": "hermes",
+  "folder": "~/miniconda3/envs/hermes/hermes",
+  "title": null,
+  "flow": [],
+  "tools": {}
+}
