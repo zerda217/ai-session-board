@@ -2,7 +2,7 @@
   "schema": 1,
   "source": "hermes",
   "host": "wsl-hermes",
-  "synced_at": "2026-12-27T08:07:13Z",
+  "synced_at": "2026-12-27T08:39:24Z",
   "jobs": [
     {
       "id": "a4bf5976",
@@ -81,8 +81,8 @@
       "timezone": "Asia/Seoul",
       "enabled": true,
       "state": "scheduled",
-      "next_run_at": "2026-12-27T17:28:10.435283+09:00",
-      "last_run_at": "2026-12-27T16:28:10.435283+09:00",
+      "next_run_at": "2026-12-27T18:29:10.327935+09:00",
+      "last_run_at": "2026-12-27T17:29:10.327935+09:00",
       "last_status": "ok",
       "failure_streak": 0,
       "last_error": null,
