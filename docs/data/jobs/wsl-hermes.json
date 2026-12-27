@@ -2,7 +2,7 @@
   "schema": 1,
   "source": "hermes",
   "host": "wsl-hermes",
-  "synced_at": "2026-12-27T12:55:05Z",
+  "synced_at": "2026-12-27T13:04:20Z",
   "jobs": [
     {
       "id": "a4bf5976",
@@ -40,7 +40,7 @@
       "enabled": true,
       "state": "scheduled",
       "next_run_at": "2026-12-28T07:30:00-05:00",
-      "last_run_at": "2026-12-26T22:01:02.619686+09:00",
+      "last_run_at": "2026-12-27T22:00:33.452470+09:00",
       "last_status": "ok",
       "failure_streak": 0,
       "last_error": null,
