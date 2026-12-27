@@ -3,30 +3,59 @@
   "id": "784a17dd99b7",
   "agent": "hermes",
   "host": "wsl-hermes",
-  "status": "active",
+  "status": "ended",
   "private": false,
   "started_at": "2026-12-27T11:19:32Z",
-  "ended_at": null,
-  "duration_sec": null,
-  "end_reason": null,
+  "ended_at": "2026-12-27T13:09:21Z",
+  "duration_sec": 6589,
+  "end_reason": "ws_orphan_reap",
   "usage": {
-    "input": 0,
-    "output": 0,
+    "input": 349593,
+    "output": 7859,
     "cache_write": 0,
-    "cache_read": 0,
-    "total": 0
+    "cache_read": 1335427,
+    "total": 1692879
   },
-  "usage_by_day": {},
-  "models": [],
+  "usage_by_day": {
+    "2026-12-27": {
+      "input": 349593,
+      "output": 7859,
+      "cache_write": 0,
+      "cache_read": 1335427,
+      "total": 1692879
+    }
+  },
+  "models": [
+    "gpt-6.2-sol"
+  ],
   "entry": "tui",
-  "platforms": [],
+  "platforms": [
+    "tui"
+  ],
   "user_kind": "owner",
   "other_users": 0,
   "user_tags": [],
   "client_version": "1.4.0",
   "project": "hermes",
   "folder": "~/miniconda3/envs/hermes/hermes",
-  "title": null,
-  "flow": [],
-  "tools": {}
+  "title": "한 시간마다 Untitled session이 열리고 있는데 원인을 파악해 줘.",
+  "flow": [
+    {
+      "t": "2026-12-27T11:19:32Z",
+      "text": "한 시간마다 Untitled session이 열리고 있는데 원인을 파악해 줘."
+    },
+    {
+      "t": "2026-12-27T11:51:41Z",
+      "text": "해당 예약작업에서을 변경해 줘. 그리고 작업이 끝나면 Untitled session을 정리하는 로직을 추가해 줘"
+    }
+  ],
+  "tools": {
+    "terminal": 19,
+    "read_file": 11,
+    "skill_view": 9,
+    "search_files": 7,
+    "skill_manage": 2,
+    "write_file": 2,
+    "patch": 1
+  }
 }
