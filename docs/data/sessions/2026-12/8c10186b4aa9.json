@@ -3,30 +3,122 @@
   "id": "8c10186b4aa9",
   "agent": "hermes",
   "host": "wsl-hermes",
-  "status": "active",
+  "status": "ended",
   "private": false,
   "started_at": "2026-12-27T13:56:59Z",
-  "ended_at": null,
-  "duration_sec": null,
-  "end_reason": null,
+  "ended_at": "2026-12-30T15:06:23Z",
+  "duration_sec": 263364,
+  "end_reason": "ws_orphan_reap",
   "usage": {
-    "input": 0,
-    "output": 0,
+    "input": 2298183,
+    "output": 66883,
     "cache_write": 0,
-    "cache_read": 0,
-    "total": 0
+    "cache_read": 21482332,
+    "total": 23847398
   },
-  "usage_by_day": {},
-  "models": [],
+  "usage_by_day": {
+    "2026-12-27": {
+      "input": 711216,
+      "output": 17409,
+      "cache_write": 0,
+      "cache_read": 4993277,
+      "total": 5721902
+    },
+    "2026-12-28": {
+      "input": 946899,
+      "output": 21074,
+      "cache_write": 0,
+      "cache_read": 9213503,
+      "total": 10181476
+    },
+    "2026-12-29": {
+      "input": 640068,
+      "output": 28400,
+      "cache_write": 0,
+      "cache_read": 7275552,
+      "total": 7944020
+    }
+  },
+  "models": [
+    "gpt-6.2-sol"
+  ],
   "entry": "tui",
-  "platforms": [],
+  "platforms": [
+    "tui"
+  ],
   "user_kind": "owner",
   "other_users": 0,
   "user_tags": [],
   "client_version": "1.4.0",
   "project": "hermes",
   "folder": "~/miniconda3/envs/hermes/hermes",
-  "title": null,
-  "flow": [],
-  "tools": {}
+  "title": "~/youtube_algobo 에 있는 md파일을 바탕으로 유튜브 영상을 제작하고 자동 업로드를 하여 유료 수익을 낼 수 있는 채널로 만들어 줘",
+  "flow": [
+    {
+      "t": "2026-12-27T13:56:59Z",
+      "text": "~/youtube_algobo 에 있는 md파일을 바탕으로 유튜브 영상을 제작하고 자동 업로드를 하여 유료 수익을 낼 수 있는 채널로 만들어 줘"
+    },
+    {
+      "t": "2026-12-27T14:05:22Z",
+      "text": "경로는 내 로컬 컴퓨터라서 알려줘도 네가 접속하기 어려울 거 같아. 유튜브는 https://www.youtube.com/@algobotv 이고…"
+    },
+    {
+      "t": null,
+      "text": "… 4 단계 생략 …"
+    },
+    {
+      "t": "2026-12-27T14:32:18Z",
+      "text": "zerda217 로그인 완료. 설정 폴더는 ~/.config/gh-algobotv야. 확인하고 다음 단계 진행해 줘. 앞으로 내가 입력할 명령…"
+    },
+    {
+      "t": "2026-12-27T14:44:39Z",
+      "text": "채널분석-기록.md는 깃헙에 올라가있지 않아. 새로 도입하려는 거니까 기존 자료를 찾지 말고 작업을 진행해 줘. 저장소 문서에 있던 역사속 이…"
+    },
+    {
+      "t": "2026-12-28T09:42:29Z",
+      "text": "앞으로는 [redacted].md에 있는 내용을 바탕으로 vidlQ에서 추천 키워드를 확인하고 다음날 업데이트 할 새로운 롱폼 영상을 만드는…"
+    },
+    {
+      "t": "2026-12-28T11:52:06Z",
+      "text": "vidIQ 인증 완료했어.추천 키워드 실행해줘."
+    },
+    {
+      "t": "2026-12-28T12:27:05Z",
+      "text": "급상승 키워드를 좋아할 때 사용하지 못할 인물명, 특정브랜드명은 제외하고 조회해 줘."
+    },
+    {
+      "t": "2026-12-28T12:27:59Z",
+      "text": "그리고 다음 번 주제는 치킨으로 할 게"
+    },
+    {
+      "t": "2026-12-28T12:30:11Z",
+      "text": "기획방향을 잡았으면 영상화 할 시나리오와 이미지, 효과음, 애니메이션 효과 그리고 숏폼화 시킬 수 있는 장면화 업로드 일정 등 계획을 만들어…"
+    },
+    {
+      "t": "2026-12-28T15:30:50Z",
+      "text": "전체적인 흐름은 좋은데 각 요리가 어디서 어떻게 시작되고 발전했는지, 사람들이 하나라도 모르던 사실을 알아갈 수 있도록 시나리오를 채워줘. 이…"
+    },
+    {
+      "t": "2026-12-29T01:56:53Z",
+      "text": "전체적인 흐름은 좋은데 각 요리가 어디서 어떻게 시작되고 발전했는지, 사람들이 하나라도 모르던 사실을 알아갈 수 있도록 시나리오를 채워줘. 이…"
+    },
+    {
+      "t": "2026-12-29T02:09:03Z",
+      "text": "만든 시나리오대로 이미지와 음성파일을 만들어서 롱폼 영상을 제작해 줘."
+    }
+  ],
+  "tools": {
+    "terminal": 85,
+    "skill_view": 65,
+    "patch": 21,
+    "read_file": 18,
+    "write_file": 15,
+    "skill_manage": 14,
+    "search_files": 10,
+    "manage_connections": 4,
+    "tool_search": 3,
+    "execute_code": 3,
+    "process_manage": 2,
+    "clarify": 1
+  }
 }
