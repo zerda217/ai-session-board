@@ -2,7 +2,7 @@
   "schema": 1,
   "source": "hermes",
   "host": "wsl-hermes",
-  "synced_at": "2026-12-31T00:37:04Z",
+  "synced_at": "2026-12-31T00:42:18Z",
   "jobs": [
     {
       "id": "a4bf5976",
@@ -87,6 +87,20 @@
       "failure_streak": 0,
       "last_error": null,
       "deliver": "telegram"
+    },
+    {
+      "id": "eb2b0101",
+      "name": "[HANA] ai-session-board 이슈 처리",
+      "schedule": "11 * * * *",
+      "timezone": "Asia/Seoul",
+      "enabled": true,
+      "state": "scheduled",
+      "next_run_at": "2026-12-31T10:11:00+09:00",
+      "last_run_at": null,
+      "last_status": null,
+      "failure_streak": 0,
+      "last_error": null,
+      "deliver": "local"
     }
   ],
   "client_version": "1.4.0"
