@@ -3,30 +3,42 @@
   "id": "f964db323faf",
   "agent": "hermes",
   "host": "wsl-hermes",
-  "status": "active",
-  "private": false,
+  "status": "ended",
+  "private": true,
   "started_at": "2027-01-01T09:11:09Z",
-  "ended_at": null,
-  "duration_sec": null,
-  "end_reason": null,
+  "ended_at": "2027-01-01T09:11:59Z",
+  "duration_sec": 50,
+  "end_reason": "cron-done",
   "usage": {
-    "input": 0,
-    "output": 0,
+    "input": 22831,
+    "output": 1184,
     "cache_write": 0,
-    "cache_read": 0,
-    "total": 0
+    "cache_read": 18063,
+    "total": 42078
   },
-  "usage_by_day": {},
-  "models": [],
+  "usage_by_day": {
+    "2027-01-01": {
+      "input": 22831,
+      "output": 1184,
+      "cache_write": 0,
+      "cache_read": 18063,
+      "total": 42078
+    }
+  },
+  "models": [
+    "gpt-6.2-sol"
+  ],
   "entry": "cron",
-  "platforms": [],
-  "user_kind": "owner",
-  "other_users": 0,
+  "platforms": [
+    "cron"
+  ],
+  "user_kind": "other",
+  "other_users": 1,
   "user_tags": [],
   "client_version": "1.4.0",
-  "project": "hermes",
-  "folder": "~/miniconda3/envs/hermes/hermes",
-  "title": null,
+  "project": null,
+  "folder": null,
+  "title": "다른 사용자 세션",
   "flow": [],
   "tools": {}
 }
